@@ -38,7 +38,7 @@ printf '\n' >> "$CALL_LOG"
 system_command=0
 for arg in "$@"; do
   if [[ $arg == *'Join-Path $env:LOCALAPPDATA'* ]]; then
-    printf 'C:\\Fixture User\\AppData\\Local\\WSLBackup\\system\\Backup-WslSystem.ps1'
+    printf 'C:\\Fixture User\\AppData\\Local\\WSLBackup\\system\\Get-WslBackupStatus.ps1'
   elif [[ $arg == -Mode ]]; then
     system_command=1
   fi
@@ -107,6 +107,10 @@ grep -Fxq 'DEPLOYMENT_MARKER=preserve-me' "$install_root/etc/restic/home.conf" |
 cmp "$ROOT/home/home.conf" "$install_root/etc/restic/home.conf.distributed" >/dev/null ||
   fail 'home installer did not publish the current configuration candidate'
 assert_file "$install_root/etc/wsl-backup/windows-system-script"
+grep -F 'WSLBackup\system\Get-WslBackupStatus.ps1' "$CALL_LOG" >/dev/null ||
+  fail 'setup selected the obsolete Windows capture controller'
+grep -F 'WSLBackup\system\Get-WslBackupStatus.ps1' "$install_root/etc/wsl-backup/windows-system-script" >/dev/null ||
+  fail 'installed Windows config does not select read-only status'
 assert_log 'Install-Windows.ps1'
 assert_not_log 'Register-WindowsTasks.ps1'
 grep -F 'timer was installed but not enabled' "$TMP/setup-warning" >/dev/null || fail 'missing repository warning'

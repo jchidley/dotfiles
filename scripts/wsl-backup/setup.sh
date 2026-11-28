@@ -73,7 +73,7 @@ if ((WINDOWS_INTEGRATION)); then
   # PowerShell, not Bash, expands $env:LOCALAPPDATA in this single-quoted argument.
   # shellcheck disable=SC2016
   windows_system_script=$("$POWERSHELL" -NoLogo -NoProfile -NonInteractive -Command \
-    '[Console]::Write((Join-Path $env:LOCALAPPDATA "WSLBackup\system\Backup-WslSystem.ps1"))' </dev/null | tr -d '\r')
+    '[Console]::Write((Join-Path $env:LOCALAPPDATA "WSLBackup\system\Get-WslBackupStatus.ps1"))' </dev/null | tr -d '\r')
   [[ -n "$windows_system_script" ]] || { echo "Could not resolve installed Windows controller" >&2; exit 1; }
   if [[ -n "$DESTDIR" ]]; then
     printf '%s\n' "$windows_system_script" > "$DESTDIR/etc/wsl-backup/windows-system-script"

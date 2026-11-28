@@ -2,6 +2,19 @@
 
 This page defines the local test strategy. Tests deliberately run from WSL and use PowerShell 7 (`pwsh.exe`) for Windows components. There is no GitHub Actions workflow; the canonical gate is the local `test-all` command.
 
+## Full-export status coverage
+
+The fast lane runs `system/Test-WslBackupStatus.ps1` immediately after
+`system/Test-WslSystemBackup.ps1` through the existing local-Windows-TEMP
+staging and PowerShell 7 runner. Disposable roots and fixture LOCALAPPDATA
+cover valid schema-3 metadata and exact timestamp reporting; rejection of
+malformed, duplicate, wrongly typed, non-round-trip/non-UTC, unsafe, redirected
+and partial records; missing archives and exact byte matching; refusal of
+capture modes; unchanged fixture contents/last-write metadata; and status-only
+installation that preserves older files. Same-size non-archive content remains
+a metadata match: this suite does not establish checksum, archive readability,
+capture correctness or recovery assurance, and never inspects production state.
+
 ## Combined-backup focused evidence
 
 `system/Test-WslSystemBackup.ps1` uses disposable files and injected device objects. It checks wrong-disk/label/path refusal, journal replacement, and refusal to promote a directory without a nonempty manifest. It does not exercise the complete controller or validate a recovery manifest's schema.
@@ -26,7 +39,7 @@ The focused tests do not perform a production snapshot, real root freeze/thaw, r
 
 | Lane | Coverage | Production effects |
 |---|---|---|
-| `fast` | Bash syntax, ShellCheck, isolated Linux scheduler/setup/CLI contracts, retained legacy Windows policy tests, system helper contracts, PSScriptAnalyzer | None |
+| `fast` | Bash syntax, ShellCheck, isolated Linux scheduler/setup/CLI contracts, retained legacy Windows policy tests, full-export metadata status, system helper contracts, PSScriptAnalyzer | None |
 | `integration` | Disposable recovery-password PTY tests, real disposable Restic repository, backup, retention, structural/full-data checks, staged restore, and read-only production status | Creates/removes `/var/tmp/restic-home-test.*` and `/var/tmp/restic-password-test.*`; production inspection is read-only |
 | `all` | `fast` followed by `integration` | Same as `integration` |
 

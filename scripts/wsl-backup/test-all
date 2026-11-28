@@ -73,6 +73,7 @@ run_fast() {
   run_windows_test "$ROOT/home/Test-WslHomeSchedulingMigration.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeSchedulingMigrationMutations.ps1"
   run_windows_test "$ROOT/system/Test-WslSystemBackup.ps1"
+  run_windows_test "$ROOT/system/Test-WslBackupStatus.ps1"
 
   local ps_lint='' ps_exec=''
   local candidate="$HOME/git/agent-skills/skills/windows-env/ps-lint"

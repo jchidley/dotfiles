@@ -13,16 +13,12 @@ $installRoot = Join-Path $env:LOCALAPPDATA 'WSLBackup'
 $systemRoot = Join-Path $installRoot 'system'
 New-Item -ItemType Directory -Path $systemRoot -Force | Out-Null
 
-foreach ($name in @(
-    'Backup-WslSystem.ps1',
-    'WslSystemBackup.Common.ps1',
-    'validate-wsl-system-restore'
-)) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "system\$name") `
-        -Destination (Join-Path $systemRoot $name) -Force
-}
+# Install only the current read-only interface. Never redeploy the obsolete
+# combined capture controller or recreate routine Windows tasks.
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'system\Get-WslBackupStatus.ps1') `
+    -Destination (Join-Path $systemRoot 'Get-WslBackupStatus.ps1') -Force
 
 [pscustomobject]@{
     Distro = $DistroName
-    SystemController = (Join-Path $systemRoot 'Backup-WslSystem.ps1')
+    SystemController = (Join-Path $systemRoot 'Get-WslBackupStatus.ps1')
 } | Format-List
