@@ -184,13 +184,19 @@ grep -Fqx 'exec node "$HOME/git/agent-skills/skills/web-search/web-search.mjs" "
 mkdir -p "$tmp/bin" "$tmp/source/.gnupg/private-keys-v1.d" "$tmp/source/.config/ak" \
   "$tmp/source/git/ak/secrets" "$tmp/target/.config/ak"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/bin/gpg"
-chmod 0755 "$tmp/bin/gpg"
+# A temporary HOME alone does not isolate gpgconf from the live GPG agent.
+cat >"$tmp/bin/gpgconf" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >>"$HOME/gpgconf.calls"
+EOF
+chmod 0755 "$tmp/bin/gpg" "$tmp/bin/gpgconf"
 printf key >"$tmp/source/.gnupg/private-keys-v1.d/test.key"
 printf 'wsl_distro=Source\n' >"$tmp/source/.config/ak/vault.conf"
 printf encrypted >"$tmp/source/git/ak/secrets/brave.gpg"
 printf key-id >"$tmp/source/git/ak/.gpg-key-id"
 printf old-route >"$tmp/target/.config/ak/vault.conf"
 PATH="$tmp/bin:$PATH" HOME="$tmp/source" bash "$secret_helper" export >"$tmp/transfer.tar"
+diff -u <(printf '%s\n' --kill gpg-agent) "$tmp/source/gpgconf.calls"
 PATH="$tmp/bin:$PATH" HOME="$tmp/target" AK_TARGET_DISTRIBUTION=Target bash "$secret_helper" import --execute <"$tmp/transfer.tar" >/dev/null
 [[ $(<"$tmp/target/git/ak/secrets/brave.gpg") == encrypted ]]
 [[ $(<"$tmp/target/git/ak/.gpg-key-id") == key-id ]]
