@@ -7,8 +7,8 @@
 {
   "lastChangelogVersion": "1.0.1",
   "defaultProvider": "openai",
-  "defaultModel": "gpt-6.1-sol",
-  "defaultThinkingLevel": "medium",
+  "defaultModel": "gpt-6.2-sol",
+  "defaultThinkingLevel": "high",
   "defaultTools": [
 {{- if eq .chezmoi.os "windows" }}
     "read",
@@ -71,9 +71,10 @@
     "npm:pi-copy-message"
   ],
   "enabledModels": [
-    "openai/gpt-6.1-sol",
-    "openai/gpt-6-astra",
-    "openai/gpt-6-luna"
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6-luna",
+    "openai/gpt-6.1-terra"
   ],
   "hideThinkingBlock": true,
 {{- if hasKey $liveSettings "deviceId" }}
