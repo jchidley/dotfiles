@@ -50,7 +50,7 @@ run_fast() {
     "$ROOT/system/test-restore-validator.sh"
     "$ROOT/home/migrate-linux-scheduler.sh"
     "$ROOT/home/install.sh" "$ROOT/home/test.sh" "$ROOT/home/test-scheduler.sh"
-    "$ROOT/home/test-scheduler-mutations.sh"
+    "$ROOT/home/test-scheduler-mutations.sh" "$ROOT/home/test-source-measurement.sh"
     "$ROOT/system/install.sh" "$ROOT/system/validate-wsl-system-restore"
     "$ROOT/system/copy-combined-home-snapshot" "$ROOT/system/capture-combined-system"
     "$ROOT/system/test-combined-home-copy.sh" "$ROOT/system/test-combined-system.sh"
@@ -59,6 +59,7 @@ run_fast() {
   bash -n "${shell_files[@]}"
   shellcheck "${shell_files[@]}"
   "$ROOT/tests/test-setup-and-cli.sh"
+  bash "$ROOT/home/test-source-measurement.sh"
   "$ROOT/home/test-scheduler.sh"
   "$ROOT/home/test-scheduler-mutations.sh"
   stage_windows_tests

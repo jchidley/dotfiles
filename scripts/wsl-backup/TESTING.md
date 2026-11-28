@@ -52,6 +52,10 @@ The fast gate runs `tests/Test-TestProcess.ps1`: a stderr-heavy child verifies c
 
 `home/test.sh` additionally injects failed `du` and source/session `find` commands that still emit plausible output. Both direct retention and prune must fail before any Restic forget/prune call, create a persistent hold, and remain blocked after measurements recover until explicit clearance. The same suite covers missing/malformed baseline state, landmark/session loss, repository identity and latest-snapshot selection across one-off path groups.
 
+## Source-measurement race regression
+
+`bash scripts/wsl-backup/home/test-source-measurement.sh` is a non-root fast-lane fixture. It removes only the root guard from a disposable program copy, substitutes a private configuration and command adapters, and never invokes production Restic, sudo, credentials, or deployed state. Real GNU `du` measures sparse/hardlinked fixture files and emits missing-path diagnostics (including an embedded newline) after simulated traversal disappearance. The retained suite checks successful second/third full passes, rejection of plausible partial totals, three-attempt exhaustion, immediate permission/I/O/mixed/silent/unexpected-exit refusal, persistent holds and blocked direct retention/prune after recovery, unchanged baseline, strict file/session-count failures, missing source/landmarks, and baseline threshold enforcement after a retry. It simulates the enumeration/metadata race deterministically; it does not reproduce live SQLite timing or establish production health.
+
 ## Semantic mutation evidence
 
 The following mutations were executed one at a time and reverted. Each accepted kill failed at the intended stable-contract assertion.
