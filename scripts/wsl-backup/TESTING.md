@@ -2,6 +2,19 @@
 
 This page defines the local test strategy. Tests deliberately run from WSL and use PowerShell 7 (`pwsh.exe`) for Windows components. There is no GitHub Actions workflow; the canonical gate is the local `test-all` command.
 
+## Full-export status coverage
+
+The fast lane runs `system/Test-WslBackupStatus.ps1` immediately after
+`system/Test-WslSystemBackup.ps1` through the existing local-Windows-TEMP
+staging and PowerShell 7 runner. Disposable roots and fixture LOCALAPPDATA
+cover valid schema-3 metadata and exact timestamp reporting; rejection of
+malformed, duplicate, wrongly typed, non-round-trip/non-UTC, unsafe, redirected
+and partial records; missing archives and exact byte matching; refusal of
+capture modes; unchanged fixture contents/last-write metadata; and status-only
+installation that preserves older files. Same-size non-archive content remains
+a metadata match: this suite does not establish checksum, archive readability,
+capture correctness or recovery assurance, and never inspects production state.
+
 ## Combined-backup focused evidence
 
 `system/Test-WslSystemBackup.ps1` uses disposable files and injected device objects. It checks wrong-disk/label/path refusal, journal replacement, and refusal to promote a directory without a nonempty manifest. It does not exercise the complete controller or validate a recovery manifest's schema.
@@ -19,16 +32,22 @@ The focused tests do not perform a production snapshot, real root freeze/thaw, r
 ## Test lanes
 
 ```bash
-./scripts/wsl-backup/test-all fast
-./scripts/wsl-backup/test-all integration
-./scripts/wsl-backup/test-all all
+bash scripts/wsl-backup/test-all fast
+bash scripts/wsl-backup/test-all mutations consent   # one component
+bash scripts/wsl-backup/test-all mutations           # every mutation suite
+# Require approval: integration uses sudo and can inspect production status.
+bash scripts/wsl-backup/test-all integration
+bash scripts/wsl-backup/test-all all
 ```
 
 | Lane | Coverage | Production effects |
 |---|---|---|
-| `fast` | Bash syntax, ShellCheck, isolated Linux scheduler/setup/CLI contracts, retained legacy Windows policy tests, system helper contracts, PSScriptAnalyzer | None |
+| `fast` | Bash syntax, ShellCheck, isolated Linux source measurement and scheduler/setup/CLI contracts, retained legacy Windows policy tests, full-export metadata status, system helper contracts, PSScriptAnalyzer | None |
+| `mutations [component]` | Targeted mutation trials for `scheduler`, `shadow`, `state`, `consent`, or `migration`; omit the component to run them all | None |
 | `integration` | Disposable recovery-password PTY tests, real disposable Restic repository, backup, retention, structural/full-data checks, staged restore, and read-only production status | Creates/removes `/var/tmp/restic-home-test.*` and `/var/tmp/restic-password-test.*`; production inspection is read-only |
-| `all` | `fast` followed by `integration` | Same as `integration` |
+| `all` | `fast`, `mutations`, then `integration` | Same as `integration` |
+
+Use `fast` for ordinary behavior and lint. When protected code or its tests change, run the affected mutation suite explicitly as well. A change to the consent implementation, fixture, or shared child-process helper calls for `mutations consent`; for shared helpers also exercise their other affected callers. These commands do not infer scope from Git or silently retry a timeout.
 
 The setup tests use `WSL_BACKUP_DESTDIR` plus fake PowerShell 7, `wslpath`, `sudo`, Restic, and SQLite adapters. The operator tests inject command paths through `WSL_BACKUP_HOME_COMMAND`, `WSL_BACKUP_SUDO`, `WSL_BACKUP_POWERSHELL`, and `WSL_BACKUP_SYSTEM_SCRIPT_CONFIG`. These are test seams, not alternate production configuration interfaces.
 
@@ -51,6 +70,10 @@ The setup tests use `WSL_BACKUP_DESTDIR` plus fake PowerShell 7, `wslpath`, `sud
 The fast gate runs `tests/Test-TestProcess.ps1`: a stderr-heavy child verifies concurrent draining and exit-code propagation; deliberate hangs verify deadline enforcement, descendant termination and retained diagnostics. These tests use disposable processes, never production backup operations.
 
 `home/test.sh` additionally injects failed `du` and source/session `find` commands that still emit plausible output. Both direct retention and prune must fail before any Restic forget/prune call, create a persistent hold, and remain blocked after measurements recover until explicit clearance. The same suite covers missing/malformed baseline state, landmark/session loss, repository identity and latest-snapshot selection across one-off path groups.
+
+## Source-measurement race regression
+
+`bash scripts/wsl-backup/home/test-source-measurement.sh` is a non-root fast-lane fixture. It removes only the root guard from a disposable program copy, substitutes a private configuration and command adapters, and never invokes production Restic, sudo, credentials, or deployed state. Real GNU `du` measures sparse/hardlinked fixture files and emits missing-path diagnostics (including an embedded newline) after simulated traversal disappearance. The retained suite checks successful second/third full passes, rejection of plausible partial totals, three-attempt exhaustion, immediate permission/I/O/mixed/silent/unexpected-exit refusal, persistent holds and blocked direct retention/prune after recovery, unchanged baseline, strict file/session-count failures, missing source/landmarks, and baseline threshold enforcement after a retry. It simulates the enumeration/metadata race deterministically; it does not reproduce live SQLite timing or establish production health.
 
 ## Semantic mutation evidence
 
@@ -117,7 +140,7 @@ The canonical fast lane passed with 44 existing home assertions, 38 shadow asser
 
 `Test-WslHomeLongJobConsent.ps1` uses one unique temporary root, strict copied policy/state, fake fixed commands, and injected session, power, prompt, monotonic-clock, and idle-sleep adapters. Its 55 retained assertions prove exact fixed dispatch after Yes; no execution after No, timeout, ignored prompt, battery policy, or absent session; exact 24-hour snooze boundaries; overlap refusal; prompt-text injection resistance; idle-sleep-only acquisition after approval and release after success, failure, and interruption; due retention after failure/interruption; and deterministic measured plus conservative duration history.
 
-`Test-WslHomeLongJobConsentMutations.ps1` creates one parser-valid disposable source copy per mutation and accepts a kill only when the named retained assertion appears. Seven semantic mutations were killed:
+The ordinary consent suite runs all scenarios once. `Test-WslHomeLongJobConsentMutations.ps1` runs only the relevant scenario from that same fixture for each parser-valid disposable mutation. For example, the battery trial initializes its own state and starts on simulated battery power; it does not replay an approved-on-AC offer first. A kill requires a nonzero trial exit and the exact named assertion failure. A timeout, parser error, or unrelated failure is not a kill. The seven expected outcomes are:
 
 | Mutation | Retained assertion |
 |---|---|

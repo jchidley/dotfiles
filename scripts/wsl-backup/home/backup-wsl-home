@@ -63,6 +63,33 @@ acquire_lock() {
   fi
 }
 
+measure_source_bytes() {
+  local src=$1 attempt bytes errors result
+  errors=$(mktemp) || return 1
+  for attempt in 1 2 3; do
+    # Preserve the enrolled apparent-byte/one-filesystem/hardlink metric.
+    # Escape embedded newlines in diagnostic paths so each error is one line.
+    if bytes=$(LC_ALL=C QUOTING_STYLE=shell-escape-always du -sbx "$src" 2> "$errors" | awk '{print $1}'); then
+      rm -f "$errors"
+      printf '%s\n' "$bytes"
+      return 0
+    else
+      result=$?
+    fi
+    cat "$errors" >&2
+    # GNU du has no ignore-readdir-race option. Discard its partial total and
+    # retry only an ordinary failure consisting entirely of ENOENT diagnostics.
+    # Never accept partial output or retry permission/I/O/unknown/mixed errors.
+    if [[ $result -ne 1 || $attempt -eq 3 ]] ||
+        ! grep -Eq "^du: cannot access .+: No such file or directory$" "$errors" ||
+        grep -Evq "^du: cannot access .+: No such file or directory$" "$errors"; then
+      rm -f "$errors"
+      return 1
+    fi
+    printf 'source byte traversal lost an entry; retrying (%s/3)\n' "$((attempt + 1))" >&2
+  done
+}
+
 measure_source() {
   local src=${1:-$SOURCE} uid gid mode landmark
   SOURCE_ERROR=''
@@ -73,7 +100,7 @@ measure_source() {
     SOURCE_ERROR="source owner is $uid:$gid, expected $EXPECTED_UID:$EXPECTED_GID"; return 1
   fi
 
-  SOURCE_BYTES=$(du -sbx "$src" | awk '{print $1}') || { SOURCE_ERROR='could not measure source bytes'; return 1; }
+  SOURCE_BYTES=$(measure_source_bytes "$src") || { SOURCE_ERROR='could not measure source bytes'; return 1; }
   SOURCE_FILES=$(find "$src" -xdev -type f -printf '.\n' | wc -l) || { SOURCE_ERROR='could not count source files'; return 1; }
   [[ $SOURCE_BYTES =~ ^[0-9]+$ && $SOURCE_FILES =~ ^[0-9]+$ ]] || { SOURCE_ERROR='invalid source measurements'; return 1; }
   if [[ $SOURCE_BYTES -lt $MIN_BYTES ]]; then SOURCE_ERROR="source has only $SOURCE_BYTES bytes; minimum is $MIN_BYTES"; return 1; fi

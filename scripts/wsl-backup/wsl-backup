@@ -11,16 +11,19 @@ usage() {
 Usage:
   wsl-backup status
   wsl-backup home <backup|snapshots|status|retention|prune|check|check-read-data|restore> [args...]
-  wsl-backup system <Preflight|Status|Export|Validate|Recover|ValidateManifest|Cleanup> [PowerShell options...]
+  wsl-backup system Status [PowerShell options...]
 
 Examples:
   wsl-backup status
   wsl-backup home snapshots
-  wsl-backup system Preflight
-  wsl-backup system Export -ConfirmMaintenanceWindow
+  wsl-backup system Status
 
-System Export stops the source distro and requires the explicit maintenance
-window switch. Restore always targets an empty ext4 staging directory.
+The current Windows interface is read-only full-export metadata status only;
+all other system modes are refused. It does not hash archives or prove recovery.
+Combined status stops before Windows status if home status fails (including a
+locked credential or stale snapshot). Home restore requires empty ext4 staging.
+Existing installations need the reviewed status-only script/config update;
+this help does not make an older installed capture controller safe.
 EOF
 }
 

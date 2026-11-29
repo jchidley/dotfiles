@@ -14,7 +14,7 @@ cd ~/.local/share/chezmoi
 wsl-backup status
 ```
 
-`setup.sh` is idempotent and non-destructive. It installs or updates the Linux programs, Linux `systemd` scheduler files, and Windows system-export controller, but never enables the timer or registers Windows tasks for routine Linux work. Timer enablement belongs only to the explicit reversible migration in [`home/MIGRATION.md`](home/MIGRATION.md). Setup never creates credentials, initializes a repository, deletes snapshots, or creates a whole-system export.
+`setup.sh` is idempotent and non-destructive. It installs or updates the Linux programs, Linux `systemd` scheduler files, and Windows read-only full-export status script, but never enables the timer or registers Windows tasks for routine Linux work. Timer enablement belongs only to the explicit reversible migration in [`home/MIGRATION.md`](home/MIGRATION.md). Setup never creates credentials, initializes a repository, deletes snapshots, or creates a whole-system export.
 
 For a distro whose registered name is not `Debian4`:
 
@@ -39,11 +39,11 @@ wsl-backup home snapshots
 wsl-backup home backup
 wsl-backup home check
 
-# Retained controller status (not the new full-export candidate)
+# Read-only full-export metadata status (after reviewed deployment)
 wsl-backup system Status
 ```
 
-The old controller's capture modes are disabled. The accepted full export used the reviewed cold-copy implementation recorded in the [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md); do not repeat that production capture merely because the generic installed `wsl-backup system` interface still describes retained controller operations.
+The current source installs a status-only Windows interface; all other system modes are refused. Existing installations are not changed by this source update and may still select an older capture controller: follow the [system deployment cautions](system/README.md#read-only-status) before use. Status checks manifest metadata and archive byte length, not checksums, readability or recovery. Combined status stops before Windows if home status fails, including locked credentials or stale snapshots. The accepted full export used the reviewed cold-copy implementation recorded in the [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md); capture is a separate approved operation.
 
 Restore home data only into an empty ext4 staging directory:
 
@@ -59,7 +59,7 @@ wsl-backup home restore latest /var/tmp/restic-home-restore
 | [`system/`](system/README.md) | Complete-distro export/import source candidates and preserved older archive implementations |
 | `setup.sh` | Non-destructive Linux installation/timer setup plus whole-system Windows integration |
 | `wsl-backup` | Installed operator command for home and system operations |
-| `Install-Windows.ps1` | Installs the system-export controller outside the distro so it remains available while the source is stopped |
+| `Install-Windows.ps1` | Installs only the read-only full-export status script outside the distro; preserves older files and creates no tasks |
 
 ## Initialization boundary
 
@@ -70,9 +70,12 @@ A fresh machine needs a separately escrowed Restic password and explicit reposit
 Run the unified test command inside WSL:
 
 ```bash
-./scripts/wsl-backup/test-all fast         # static analysis and disposable component/contract tests
-./scripts/wsl-backup/test-all integration  # real disposable Restic fixture and production status smoke test
-./scripts/wsl-backup/test-all all          # both lanes
+bash scripts/wsl-backup/test-all fast               # ordinary behavior and lint, no mutations
+bash scripts/wsl-backup/test-all mutations consent  # only the consent mutation trials
+bash scripts/wsl-backup/test-all mutations          # all mutation suites, no production access
+# Require approval: integration uses sudo and can inspect production status.
+bash scripts/wsl-backup/test-all integration
+bash scripts/wsl-backup/test-all all                # fast, mutations, then integration
 ```
 
 The fast lane does not modify production repositories or tasks. It covers isolated Linux scheduler/setup, command dispatch and exit propagation, retained legacy-task policy, notification suppression, manifest/task helpers, Bash syntax, ShellCheck, and PSScriptAnalyzer under PowerShell 7. The integration lane creates and removes a disposable Restic repository under `/var/tmp`; its production interaction is read-only status inspection.

@@ -1,16 +1,18 @@
-# Debian4 recovered-data reconciliation tasks
+# WSL backup and recovery tasks
 
-Only current incomplete work belongs here. [`STATUS.md`](STATUS.md) records verified state and uncertainty; the [Debian4 plan](../../docs/DEBIAN4-PLAN.md) owns sequence and approval boundaries; the [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md) owns backup and recovery constraints.
+[Status](STATUS.md) records completed work, including the repository data check, bounded restore, and [fixture validation](STATUS.md#backup-maintenance-validation--29-november-2026). Those checks are not pending tasks.
 
-## Current priority
+## Backup maintenance follow-up
 
-Private Pi remediation has no incomplete repair action. Use and observe the marked recovered sessions normally; any future preferred-version choice among the 118 genuine contradictions requires a new explicit owner decision.
-
-Boat tests, selective integrations, and PostgreSQL restoration are owned by separate boat project operations, not this task list.
+1. With explicit deployment approval, install the reviewed Linux source-measurement and Windows status changes using the maintained procedures. Verify the installed versions against the reviewed source. If that source changes, rerun the [affected tests](TESTING.md#test-lanes).
+2. Validate source measurement against the existing enrolled baseline. Do not re-enroll the baseline to make validation pass. A successful measurement, backup, or restore does not clear a persistent retention hold. Hold clearance and snapshot-deleting operations require separate authorization.
+3. Test recovery with an independently supplied password. The owner must enter it manually; do not retrieve it automatically, log it, or store it for the test.
+4. Obtain approval for an independent off-disk destination and confirm capacity and a maintenance window before creating a new cold copy. The previously accepted export is not evidence of a new off-disk copy.
+5. Choose the notification destination and decide how expected locked-credential deferrals should be reported before enabling notifications.
+6. Verify scheduling after a fresh boot in an approved maintenance window. The observed periodic runs did not test that trigger.
 
 ## Preservation boundaries
 
-- Preserve the private Pi preview chain and `/home/jack/.local/state/pi-recovery-import/20260910T134153Z-remainder-resolution/` result authority; preserve the verbatim/consolidated evidence root and the 118 contradictory originals.
-- Preserve the three unique ignored children under `~/git/boat-data-platform/recovered/` and unrelated work until a reviewed operation explicitly changes them. All redundant recovered roots are intentionally absent following owner-authorized cleanup.
-- Do not execute recovered content, initialize replacement repositories, invent ancestry, flatten Pi variants, infer duplicates from names, or run the superseded `/home/jack/.pi/next/dotfiles-debian4-0856.md` or `/home/jack/.pi/next/boat-1058.md` handoffs.
-- Deletion, overwrite, merge, database restore, service change, production Restic access, privilege elevation, publication, and other external writes require explicit approval.
+- Preserve unique recovered material, conflicting originals, and the private evidence that records their disposition. Do not choose a preferred version, flatten variants, or infer duplicates from names.
+- Do not execute recovered content or replay superseded recovery handoffs. Project integrations and production database restoration belong to the owning projects.
+- The [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md) governs recovery constraints. Publishing source does not authorize deployment, production access, destructive maintenance, or a new backup destination.
