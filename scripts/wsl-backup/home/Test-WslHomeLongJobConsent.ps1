@@ -1,12 +1,23 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([string] $CandidatePath)
+param(
+    [string] $CandidatePath,
+    [ValidateSet('All','Approved','Declined','AbsentSession','Battery','Snooze','Failed')]
+    [string] $Scenario = 'All'
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 $script:tests = 0
 . (Join-Path $PSScriptRoot '../tests/TestProcess.Common.ps1')
 
-function Assert-True { param([bool]$Condition,[string]$Message) $script:tests++; if (-not $Condition) { throw "ASSERTION FAILED: $Message" } }
+function Assert-True {
+    param([bool]$Condition,[string]$Message)
+    $script:tests++
+    if (-not $Condition) {
+        [Console]::Error.WriteLine("CONSENT_ASSERTION_FAILED: $Message")
+        throw "ASSERTION FAILED: $Message"
+    }
+}
 function Invoke-Child {
     param([string]$Script,[hashtable]$Arguments)
     $psi = [Diagnostics.ProcessStartInfo]::new((Get-Command pwsh.exe -CommandType Application | Select-Object -First 1).Source)
@@ -98,67 +109,88 @@ Add-Content -LiteralPath '$($commandLog.Replace("'","''"))' -Value 'alternate-op
     }
     function New-TestState { param([string]$Name) $path=Join-Path $root "$Name-state.json"; $null=Read-JsonResult (Invoke-Candidate $path Initialize) "$Name initialization"; $path }
 
-    $yesState=New-TestState 'yes'
-    $yes=Read-JsonResult (Invoke-Candidate $yesState Offer ([datetime]'2026-08-27T10:00:00Z')) 'approved operation'
-    Assert-True ($yes.Status -eq 'Success' -and $yes.CommandRan -and -not $yes.Due) 'Yes runs exactly the displayed fixed operation'
-    Assert-True ((Get-Content -LiteralPath $commandLog -Raw).Trim() -eq 'prune' -and $yes.OperationId -eq 'prune') 'fixed reviewed operation identity reaches the command unchanged'
-    Assert-True ($yes.OfferedOperations -eq 1 -and (Get-Count $commandLog) -eq 1) 'at most one consent-required operation is offered and run'
-    Assert-True ((Get-Content -LiteralPath $promptLog -Raw) -match 'Remove-Item' -and (Get-Count $commandLog) -eq 1) 'dynamic prompt content cannot inject or select a command'
-    Assert-True ($yes.MeasuredDurationSeconds -eq 12 -and $yes.ConservativeDurationSeconds -eq 15) 'duration recording is deterministic and conservative'
-    Assert-True (@(Get-Content -LiteralPath $sleepLog)[0] -eq 'Acquire|IdleSleepOnly|') 'idle-sleep inhibition starts only after approval and preserves explicit user intent'
-    Assert-True (@(Get-Content -LiteralPath $sleepLog)[1] -eq 'Release|IdleSleepOnly|fixture-token') 'idle-sleep inhibition is released after approved success'
-
-    foreach ($decision in @('No','TimedOut','Ignored')) {
-        Set-Text $decisionValue $decision; Set-Text $interactiveValue 'true'; Set-Text $powerValue 'true'
-        $state=New-TestState $decision; $before=Get-Count $commandLog
-        $result=Read-JsonResult (Invoke-Candidate $state Offer ([datetime]'2026-08-27T11:00:00Z')) "$decision decision"
-        Assert-True (-not $result.CommandRan -and $result.Due -and (Get-Count $commandLog) -eq $before) "$decision never runs the operation and keeps it due"
-        Assert-True ([datetimeoffset]$result.SnoozeUntil -eq [datetimeoffset]'2026-08-28T11:00:00Z') "$decision snoozes prompts for exactly 24 hours"
+    if ($Scenario -in 'All','Approved') {
+        $yesState=New-TestState 'yes'
+        $yes=Read-JsonResult (Invoke-Candidate $yesState Offer ([datetime]'2026-08-27T10:00:00Z')) 'approved operation'
+        Assert-True ($yes.Status -eq 'Success' -and $yes.CommandRan -and -not $yes.Due) 'Yes runs exactly the displayed fixed operation'
+        Assert-True ((Get-Content -LiteralPath $commandLog -Raw).Trim() -eq 'prune' -and $yes.OperationId -eq 'prune') 'fixed reviewed operation identity reaches the command unchanged'
+        Assert-True ($yes.OfferedOperations -eq 1 -and (Get-Count $commandLog) -eq 1) 'at most one consent-required operation is offered and run'
+        Assert-True ((Get-Content -LiteralPath $promptLog -Raw) -match 'Remove-Item' -and (Get-Count $commandLog) -eq 1) 'dynamic prompt content cannot inject or select a command'
+        Assert-True ($yes.MeasuredDurationSeconds -eq 12 -and $yes.ConservativeDurationSeconds -eq 15) 'duration recording is deterministic and conservative'
+        Assert-True (@(Get-Content -LiteralPath $sleepLog)[0] -eq 'Acquire|IdleSleepOnly|') 'idle-sleep inhibition starts only after approval and preserves explicit user intent'
+        Assert-True (@(Get-Content -LiteralPath $sleepLog)[1] -eq 'Release|IdleSleepOnly|fixture-token') 'idle-sleep inhibition is released after approved success'
     }
 
-    Set-Text $decisionValue 'Yes'; Set-Text $interactiveValue 'false'; Set-Text $powerValue 'true'
-    $sessionState=New-TestState 'session'; $before=Get-Count $commandLog; $beforePrompt=Get-Count $promptLog
-    $session=Read-JsonResult (Invoke-Candidate $sessionState Offer) 'absent interactive session'
-    Assert-True ($session.Status -eq 'DeferredNoInteractiveSession' -and (Get-Count $commandLog) -eq $before -and (Get-Count $promptLog) -eq $beforePrompt) 'absent interactive session defers before prompting or running'
-    Set-Text $interactiveValue 'true'; Set-Text $powerValue 'false'
-    $powerState=New-TestState 'power'; $before=Get-Count $commandLog; $beforePrompt=Get-Count $promptLog
-    $blocked=Read-JsonResult (Invoke-Candidate $powerState Offer) 'blocked battery path'
-    Assert-True ($blocked.Status -eq 'DeferredPower' -and (Get-Count $commandLog) -eq $before -and (Get-Count $promptLog) -eq $beforePrompt) 'battery policy prevents prompting and running'
-
-    Set-Text $powerValue 'true'; Set-Text $decisionValue 'No'
-    $snoozeState=New-TestState 'snooze'; $null=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-27T12:00:00Z')) 'snooze start'
-    $promptBefore=Get-Count $promptLog
-    $early=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-28T11:59:59Z')) 'pre-boundary snooze'
-    Assert-True ($early.Status -eq 'Snoozed' -and (Get-Count $promptLog) -eq $promptBefore) 'snooze suppresses prompts just before its exact boundary'
-    Set-Text $decisionValue 'Yes'; Set-Text $clockValue "30`n38"
-    $boundary=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-28T12:00:00Z')) 'exact snooze boundary'
-    Assert-True ($boundary.Status -eq 'Success' -and (Get-Count $promptLog) -eq $promptBefore+1) "snoozed work is reoffered exactly at the boundary (status=$($boundary.Status), prompts=$(Get-Count $promptLog), before=$promptBefore)"
-
-    $duplicateState=New-TestState 'duplicate'; $held=[IO.FileStream]::new("$duplicateState.lock",[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
-    try { $duplicate=Read-JsonResult (Invoke-Candidate $duplicateState Offer) 'overlap refusal' } finally { $held.Dispose() }
-    Assert-True ($duplicate.Status -eq 'OverlapRefused' -and $duplicate.OfferedOperations -eq 0 -and -not $duplicate.CommandRan) 'duplicate prompts are prevented by the cross-process lock'
-
-    foreach ($resultClass in @('Success','Failed','Interrupted')) {
-        Set-Text $resultValue $resultClass; Set-Text $decisionValue 'Yes'; Set-Text $clockValue "50`n55"
-        $caseState=New-TestState "release-$resultClass"; $sleepBefore=Get-Count $sleepLog
-        $case=Read-JsonResult (Invoke-Candidate $caseState Offer) "$resultClass execution"
-        $sleepLines=@(Get-Content -LiteralPath $sleepLog | Select-Object -Skip $sleepBefore)
-        Assert-True ($sleepLines.Count -eq 2 -and $sleepLines[0] -match '^Acquire' -and $sleepLines[1] -match '^Release') "idle-sleep inhibition is released after $resultClass"
-        if ($resultClass -ne 'Success') { Assert-True ($case.Due -and $case.Status -eq $resultClass) "$resultClass work remains due" }
+    if ($Scenario -in 'All','Declined') {
+        foreach ($decision in @('No','TimedOut','Ignored')) {
+            if ($Scenario -ne 'All' -and $decision -ne 'No') { continue }
+            Set-Text $decisionValue $decision; Set-Text $interactiveValue 'true'; Set-Text $powerValue 'true'
+            $state=New-TestState $decision; $before=Get-Count $commandLog
+            $result=Read-JsonResult (Invoke-Candidate $state Offer ([datetime]'2026-08-27T11:00:00Z')) "$decision decision"
+            Assert-True (-not $result.CommandRan -and $result.Due -and (Get-Count $commandLog) -eq $before) "$decision never runs the operation and keeps it due"
+            Assert-True ([datetimeoffset]$result.SnoozeUntil -eq [datetimeoffset]'2026-08-28T11:00:00Z') "$decision snoozes prompts for exactly 24 hours"
+        }
     }
 
-    Set-Text $resultValue 'Failed'; Set-Text $clockValue "100`n112"
-    $durationState=New-TestState 'duration'; $null=Read-JsonResult (Invoke-Candidate $durationState Offer) 'first duration evidence'
-    Set-Text $resultValue 'Success'; Set-Text $clockValue "200`n208"
-    $second=Read-JsonResult (Invoke-Candidate $durationState Offer ([datetime]'2026-08-27T13:00:00Z')) 'second duration evidence'
-    $history=@($second.State.Operations.prune.DurationSecondsHistory)
-    Assert-True ($history.Count -eq 2 -and $history[0] -eq 12 -and $history[1] -eq 8 -and $second.ConservativeDurationSeconds -eq 15) 'duration history retains measured evidence and a conservative maximum margin'
+    if ($Scenario -in 'All','AbsentSession') {
+        Set-Text $decisionValue 'Yes'; Set-Text $interactiveValue 'false'; Set-Text $powerValue 'true'
+        $sessionState=New-TestState 'session'; $before=Get-Count $commandLog; $beforePrompt=Get-Count $promptLog
+        $session=Read-JsonResult (Invoke-Candidate $sessionState Offer) 'absent interactive session'
+        Assert-True ($session.Status -eq 'DeferredNoInteractiveSession' -and (Get-Count $commandLog) -eq $before -and (Get-Count $promptLog) -eq $beforePrompt) 'absent interactive session defers before prompting or running'
+    }
 
-    $trackedUi=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Invoke-WslHomeConsentUi.ps1') -Raw
-    Assert-True ($trackedUi -match 'Run it now\?' -and $trackedUi -match "Decision='TimedOut'" -and $trackedUi -match '\[Console\]::ReadLine' -and $trackedUi -match "'Yes'.*'No'") 'tracked PowerShell 7 UI implements a timed Yes/No prompt'
-    Assert-True ($trackedUi -match '\[Console\]::Error\.WriteLine' -and (Get-Content -LiteralPath $candidate -Raw) -match "'Consent prompt'.*-VisiblePrompt") 'visible prompt facts remain separate from the machine-readable decision result'
-    Assert-True (@(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object FullName -notlike "$root*").Count -eq 0) 'all Phase 3 fixtures remain inside the disposable root'
-    Assert-True ((Get-Content -LiteralPath $candidate -Raw) -notmatch 'wsl\.exe|ScheduledTask|msg\.exe|active-failure|backup-wsl-home') 'candidate contains no WSL, task, notification, marker, or deployed-command invocation'
+    if ($Scenario -in 'All','Battery') {
+        Set-Text $interactiveValue 'true'; Set-Text $powerValue 'false'
+        $powerState=New-TestState 'power'; $before=Get-Count $commandLog; $beforePrompt=Get-Count $promptLog
+        $blocked=Read-JsonResult (Invoke-Candidate $powerState Offer) 'blocked battery path'
+        Assert-True ($blocked.Status -eq 'DeferredPower' -and (Get-Count $commandLog) -eq $before -and (Get-Count $promptLog) -eq $beforePrompt) 'battery policy prevents prompting and running'
+    }
 
-    Write-Output "WslHomeLongJobConsent retained tests passed: $script:tests assertions"
+    if ($Scenario -in 'All','Snooze') {
+        Set-Text $powerValue 'true'; Set-Text $decisionValue 'No'
+        $snoozeState=New-TestState 'snooze'; $null=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-27T12:00:00Z')) 'snooze start'
+        $promptBefore=Get-Count $promptLog
+        $early=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-28T11:59:59Z')) 'pre-boundary snooze'
+        Assert-True ($early.Status -eq 'Snoozed' -and (Get-Count $promptLog) -eq $promptBefore) 'snooze suppresses prompts just before its exact boundary'
+        Set-Text $decisionValue 'Yes'; Set-Text $clockValue "30`n38"
+        $boundary=Read-JsonResult (Invoke-Candidate $snoozeState Offer ([datetime]'2026-08-28T12:00:00Z')) 'exact snooze boundary'
+        Assert-True ($boundary.Status -eq 'Success' -and (Get-Count $promptLog) -eq $promptBefore+1) "snoozed work is reoffered exactly at the boundary (status=$($boundary.Status), prompts=$(Get-Count $promptLog), before=$promptBefore)"
+    }
+
+    if ($Scenario -eq 'All') {
+        $duplicateState=New-TestState 'duplicate'; $held=[IO.FileStream]::new("$duplicateState.lock",[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+        try { $duplicate=Read-JsonResult (Invoke-Candidate $duplicateState Offer) 'overlap refusal' } finally { $held.Dispose() }
+        Assert-True ($duplicate.Status -eq 'OverlapRefused' -and $duplicate.OfferedOperations -eq 0 -and -not $duplicate.CommandRan) 'duplicate prompts are prevented by the cross-process lock'
+    }
+
+    if ($Scenario -in 'All','Failed') {
+        foreach ($resultClass in @('Success','Failed','Interrupted')) {
+            if ($Scenario -ne 'All' -and $resultClass -ne 'Failed') { continue }
+            Set-Text $resultValue $resultClass; Set-Text $decisionValue 'Yes'; Set-Text $clockValue "50`n55"
+            $caseState=New-TestState "release-$resultClass"; $sleepBefore=Get-Count $sleepLog
+            $case=Read-JsonResult (Invoke-Candidate $caseState Offer) "$resultClass execution"
+            $sleepLines=@(Get-Content -LiteralPath $sleepLog | Select-Object -Skip $sleepBefore)
+            Assert-True ($sleepLines.Count -eq 2 -and $sleepLines[0] -match '^Acquire' -and $sleepLines[1] -match '^Release') "idle-sleep inhibition is released after $resultClass"
+            if ($resultClass -ne 'Success') { Assert-True ($case.Due -and $case.Status -eq $resultClass) "$resultClass work remains due" }
+        }
+    }
+
+    if ($Scenario -eq 'All') {
+        Set-Text $resultValue 'Failed'; Set-Text $clockValue "100`n112"
+        $durationState=New-TestState 'duration'; $null=Read-JsonResult (Invoke-Candidate $durationState Offer) 'first duration evidence'
+        Set-Text $resultValue 'Success'; Set-Text $clockValue "200`n208"
+        $second=Read-JsonResult (Invoke-Candidate $durationState Offer ([datetime]'2026-08-27T13:00:00Z')) 'second duration evidence'
+        $history=@($second.State.Operations.prune.DurationSecondsHistory)
+        Assert-True ($history.Count -eq 2 -and $history[0] -eq 12 -and $history[1] -eq 8 -and $second.ConservativeDurationSeconds -eq 15) 'duration history retains measured evidence and a conservative maximum margin'
+    }
+
+    if ($Scenario -eq 'All') {
+        $trackedUi=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Invoke-WslHomeConsentUi.ps1') -Raw
+        Assert-True ($trackedUi -match 'Run it now\?' -and $trackedUi -match "Decision='TimedOut'" -and $trackedUi -match '\[Console\]::ReadLine' -and $trackedUi -match "'Yes'.*'No'") 'tracked PowerShell 7 UI implements a timed Yes/No prompt'
+        Assert-True ($trackedUi -match '\[Console\]::Error\.WriteLine' -and (Get-Content -LiteralPath $candidate -Raw) -match "'Consent prompt'.*-VisiblePrompt") 'visible prompt facts remain separate from the machine-readable decision result'
+        Assert-True (@(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object FullName -notlike "$root*").Count -eq 0) 'all Phase 3 fixtures remain inside the disposable root'
+        Assert-True ((Get-Content -LiteralPath $candidate -Raw) -notmatch 'wsl\.exe|ScheduledTask|msg\.exe|active-failure|backup-wsl-home') 'candidate contains no WSL, task, notification, marker, or deployed-command invocation'
+    }
+
+    Write-Output "WslHomeLongJobConsent ($Scenario) passed: $script:tests assertions"
 } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }

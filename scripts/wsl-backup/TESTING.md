@@ -134,7 +134,7 @@ The canonical fast lane passed with 44 existing home assertions, 38 shadow asser
 
 `Test-WslHomeLongJobConsent.ps1` uses one unique temporary root, strict copied policy/state, fake fixed commands, and injected session, power, prompt, monotonic-clock, and idle-sleep adapters. Its 55 retained assertions prove exact fixed dispatch after Yes; no execution after No, timeout, ignored prompt, battery policy, or absent session; exact 24-hour snooze boundaries; overlap refusal; prompt-text injection resistance; idle-sleep-only acquisition after approval and release after success, failure, and interruption; due retention after failure/interruption; and deterministic measured plus conservative duration history.
 
-`Test-WslHomeLongJobConsentMutations.ps1` creates one parser-valid disposable source copy per mutation and accepts a kill only when the named retained assertion appears. Seven semantic mutations were killed:
+The ordinary consent suite runs all scenarios once. `Test-WslHomeLongJobConsentMutations.ps1` runs only the relevant scenario from that same fixture for each parser-valid disposable mutation. For example, the battery trial initializes its own state and starts on simulated battery power; it does not replay an approved-on-AC offer first. A kill requires a nonzero trial exit and the exact named assertion failure. A timeout, parser error, or unrelated failure is not a kill. The seven expected outcomes are:
 
 | Mutation | Retained assertion |
 |---|---|
