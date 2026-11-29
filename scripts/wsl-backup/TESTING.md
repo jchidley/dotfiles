@@ -32,16 +32,22 @@ The focused tests do not perform a production snapshot, real root freeze/thaw, r
 ## Test lanes
 
 ```bash
-./scripts/wsl-backup/test-all fast
-./scripts/wsl-backup/test-all integration
-./scripts/wsl-backup/test-all all
+bash scripts/wsl-backup/test-all fast
+bash scripts/wsl-backup/test-all mutations consent   # one component
+bash scripts/wsl-backup/test-all mutations           # every mutation suite
+# Require approval: integration uses sudo and can inspect production status.
+bash scripts/wsl-backup/test-all integration
+bash scripts/wsl-backup/test-all all
 ```
 
 | Lane | Coverage | Production effects |
 |---|---|---|
-| `fast` | Bash syntax, ShellCheck, isolated Linux scheduler/setup/CLI contracts, retained legacy Windows policy tests, full-export metadata status, system helper contracts, PSScriptAnalyzer | None |
+| `fast` | Bash syntax, ShellCheck, isolated Linux source measurement and scheduler/setup/CLI contracts, retained legacy Windows policy tests, full-export metadata status, system helper contracts, PSScriptAnalyzer | None |
+| `mutations [component]` | Targeted mutation trials for `scheduler`, `shadow`, `state`, `consent`, or `migration`; omit the component to run them all | None |
 | `integration` | Disposable recovery-password PTY tests, real disposable Restic repository, backup, retention, structural/full-data checks, staged restore, and read-only production status | Creates/removes `/var/tmp/restic-home-test.*` and `/var/tmp/restic-password-test.*`; production inspection is read-only |
-| `all` | `fast` followed by `integration` | Same as `integration` |
+| `all` | `fast`, `mutations`, then `integration` | Same as `integration` |
+
+Use `fast` for ordinary behavior and lint. When protected code or its tests change, run the affected mutation suite explicitly as well. A change to the consent implementation, fixture, or shared child-process helper calls for `mutations consent`; for shared helpers also exercise their other affected callers. These commands do not infer scope from Git or silently retry a timeout.
 
 The setup tests use `WSL_BACKUP_DESTDIR` plus fake PowerShell 7, `wslpath`, `sudo`, Restic, and SQLite adapters. The operator tests inject command paths through `WSL_BACKUP_HOME_COMMAND`, `WSL_BACKUP_SUDO`, `WSL_BACKUP_POWERSHELL`, and `WSL_BACKUP_SYSTEM_SCRIPT_CONFIG`. These are test seams, not alternate production configuration interfaces.
 

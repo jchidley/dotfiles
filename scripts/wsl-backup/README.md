@@ -70,9 +70,12 @@ A fresh machine needs a separately escrowed Restic password and explicit reposit
 Run the unified test command inside WSL:
 
 ```bash
-./scripts/wsl-backup/test-all fast         # static analysis and disposable component/contract tests
-./scripts/wsl-backup/test-all integration  # real disposable Restic fixture and production status smoke test
-./scripts/wsl-backup/test-all all          # both lanes
+bash scripts/wsl-backup/test-all fast               # ordinary behavior and lint, no mutations
+bash scripts/wsl-backup/test-all mutations consent  # only the consent mutation trials
+bash scripts/wsl-backup/test-all mutations          # all mutation suites, no production access
+# Require approval: integration uses sudo and can inspect production status.
+bash scripts/wsl-backup/test-all integration
+bash scripts/wsl-backup/test-all all                # fast, mutations, then integration
 ```
 
 The fast lane does not modify production repositories or tasks. It covers isolated Linux scheduler/setup, command dispatch and exit propagation, retained legacy-task policy, notification suppression, manifest/task helpers, Bash syntax, ShellCheck, and PSScriptAnalyzer under PowerShell 7. The integration lane creates and removes a disposable Restic repository under `/var/tmp`; its production interaction is read-only status inspection.

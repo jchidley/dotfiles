@@ -1,4 +1,5 @@
 #requires -Version 7.0
+param([switch] $IncludeMutations)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 $script:tests = 0
@@ -159,28 +160,30 @@ try {
     $orphanCounter = Copy-Fixture $base; $orphanCounter.ConsecutiveBackupFailures = 1
     Expect-Throw { Read-Shadow $orphanCounter (Join-Path $root 'orphan-counter.json') $source } 'health counters require a previous backup attempt'
 
-    $mutations = @(
-        [pscustomobject]@{Name='suspension-as-awake'; Old='($at - $previousAttempt -ge $interval)'; New='($at - $previousAttempt -ge $interval) -or $suspendedDays -gt 0'; Pattern='suspended days do not change due decisions or health'; Fixture=$base; Check={ param($j) & $contracts.SuspensionIndependent $json $j }},
-        [pscustomobject]@{Name='lock-complete'; Old="Result = 'DeferredLock'; Due = `$true"; New="Result = 'DeferredLock'; Due = `$false"; Pattern='one lock is due but non-alerting'; Fixture=$lock; Check={ param($j) & $contracts.LockDueNonAlerting $j }},
-        [pscustomobject]@{Name='nochange-as-changed'; Old="Result = `$class; Due = `$false"; New="Result = 'Changed'; Due = `$false"; Pattern='no-change success distinctly'; Fixture=$base; Check={ param($j) & $contracts.NoChangeDistinct $j }},
-        [pscustomobject]@{Name='two-maintenance'; Old='Select-Object -First 1'; New='Select-Object -First 2'; Pattern='maintenance is serialized'; Fixture=$base; Check={ param($j) & $contracts.MaintenanceSerialized $j }},
-        [pscustomobject]@{Name='threshold-off-by-one'; Old='$consecutiveFailures -ge $failureThreshold -or $consecutiveDeferrals -ge $deferralThreshold'; New='$consecutiveFailures -gt $failureThreshold -or $consecutiveDeferrals -gt $deferralThreshold'; Pattern='deferral threshold crosses on a later invocation'; Fixture=$secondLock; Check={ param($j) & $contracts.ThresholdBoundary $j }},
-        [pscustomobject]@{Name='success-does-not-reset'; Old="{ `$_ -in @('Changed','NoChange') } {`n                `$consecutiveFailures = 0"; New="{ `$_ -in @('Changed','NoChange') } {`n                `$consecutiveFailures = `$consecutiveFailures"; Pattern='successful no-change attempt clears prior failure state'; Fixture=$recovery; Check={ param($j) & $contracts.RecoveryResets $j }}
-    )
-    foreach ($mutation in $mutations) {
-        $mutationRoot = Join-Path $root $mutation.Name
-        New-Item -ItemType Directory -Path $mutationRoot | Out-Null
-        $mutatedSource = Join-Path $mutationRoot 'Invoke.ps1'
-        Copy-Item -LiteralPath $common -Destination (Join-Path $mutationRoot 'WslHomeRestic.Common.ps1')
-        $originalText = Get-Content -LiteralPath $source -Raw
-        $text = $originalText.Replace($mutation.Old, $mutation.New)
-        if ($text -eq $originalText) { throw "Mutation source replacement did not apply: $($mutation.Name)" }
-        Set-Content -LiteralPath $mutatedSource -Value $text -Encoding UTF8
-        $freshFixture = Join-Path $mutationRoot 'fixture.json'
-        Write-Fixture $mutation.Fixture $freshFixture
-        try { $mutatedJson = & $mutatedSource -FixturePath $freshFixture -ReadOnly | ConvertFrom-Json }
-        catch { throw "Mutation harness failure for $($mutation.Name): $($_.Exception.Message)" }
-        Assert-True (-not (& $mutation.Check $mutatedJson)) "$($mutation.Name) mutation killed at retained contract: $($mutation.Pattern)"
+    if ($IncludeMutations) {
+        $mutations = @(
+            [pscustomobject]@{Name='suspension-as-awake'; Old='($at - $previousAttempt -ge $interval)'; New='($at - $previousAttempt -ge $interval) -or $suspendedDays -gt 0'; Pattern='suspended days do not change due decisions or health'; Fixture=$base; Check={ param($j) & $contracts.SuspensionIndependent $json $j }},
+            [pscustomobject]@{Name='lock-complete'; Old="Result = 'DeferredLock'; Due = `$true"; New="Result = 'DeferredLock'; Due = `$false"; Pattern='one lock is due but non-alerting'; Fixture=$lock; Check={ param($j) & $contracts.LockDueNonAlerting $j }},
+            [pscustomobject]@{Name='nochange-as-changed'; Old="Result = `$class; Due = `$false"; New="Result = 'Changed'; Due = `$false"; Pattern='no-change success distinctly'; Fixture=$base; Check={ param($j) & $contracts.NoChangeDistinct $j }},
+            [pscustomobject]@{Name='two-maintenance'; Old='Select-Object -First 1'; New='Select-Object -First 2'; Pattern='maintenance is serialized'; Fixture=$base; Check={ param($j) & $contracts.MaintenanceSerialized $j }},
+            [pscustomobject]@{Name='threshold-off-by-one'; Old='$consecutiveFailures -ge $failureThreshold -or $consecutiveDeferrals -ge $deferralThreshold'; New='$consecutiveFailures -gt $failureThreshold -or $consecutiveDeferrals -gt $deferralThreshold'; Pattern='deferral threshold crosses on a later invocation'; Fixture=$secondLock; Check={ param($j) & $contracts.ThresholdBoundary $j }},
+            [pscustomobject]@{Name='success-does-not-reset'; Old="{ `$_ -in @('Changed','NoChange') } {`n                `$consecutiveFailures = 0"; New="{ `$_ -in @('Changed','NoChange') } {`n                `$consecutiveFailures = `$consecutiveFailures"; Pattern='successful no-change attempt clears prior failure state'; Fixture=$recovery; Check={ param($j) & $contracts.RecoveryResets $j }}
+        )
+        foreach ($mutation in $mutations) {
+            $mutationRoot = Join-Path $root $mutation.Name
+            New-Item -ItemType Directory -Path $mutationRoot | Out-Null
+            $mutatedSource = Join-Path $mutationRoot 'Invoke.ps1'
+            Copy-Item -LiteralPath $common -Destination (Join-Path $mutationRoot 'WslHomeRestic.Common.ps1')
+            $originalText = Get-Content -LiteralPath $source -Raw
+            $text = $originalText.Replace($mutation.Old, $mutation.New)
+            if ($text -eq $originalText) { throw "Mutation source replacement did not apply: $($mutation.Name)" }
+            Set-Content -LiteralPath $mutatedSource -Value $text -Encoding UTF8
+            $freshFixture = Join-Path $mutationRoot 'fixture.json'
+            Write-Fixture $mutation.Fixture $freshFixture
+            try { $mutatedJson = & $mutatedSource -FixturePath $freshFixture -ReadOnly | ConvertFrom-Json }
+            catch { throw "Mutation harness failure for $($mutation.Name): $($_.Exception.Message)" }
+            Assert-True (-not (& $mutation.Check $mutatedJson)) "$($mutation.Name) mutation killed at retained contract: $($mutation.Pattern)"
+        }
     }
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue

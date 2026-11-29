@@ -3,8 +3,17 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 LANE=${1:-fast}
-[[ $# -le 1 ]] || { echo "Usage: $0 [fast|integration|all]" >&2; exit 2; }
-case "$LANE" in fast|integration|all) ;; *) echo "Unknown test lane: $LANE" >&2; exit 2 ;; esac
+usage() { echo "Usage: $0 [fast|mutations [scheduler|shadow|state|consent|migration]|integration|all]" >&2; exit 2; }
+case "$LANE" in
+  mutations)
+    [[ $# -le 2 ]] || usage
+    if [[ $# == 2 ]]; then
+      case "$2" in scheduler|shadow|state|consent|migration) ;; *) usage ;; esac
+    fi
+    ;;
+  fast|integration|all) [[ $# -le 1 ]] || usage ;;
+  *) usage ;;
+esac
 
 require() { command -v "$1" >/dev/null 2>&1 || { echo "Required test tool is missing: $1" >&2; exit 1; }; }
 
@@ -19,18 +28,21 @@ stage_windows_tests() {
   [[ -n $windows_temp ]] || { echo 'Windows TEMP path is empty' >&2; exit 1; }
   windows_temp_linux=$(wslpath -u "$windows_temp")
   WINDOWS_TEST_ROOT=$(mktemp -d -- "${windows_temp_linux%/}/wsl-backup-fast.XXXXXX")
-  cp -a -- "$ROOT/." "$WINDOWS_TEST_ROOT/"
   trap cleanup_windows_tests EXIT
+  cp -a -- "$ROOT/." "$WINDOWS_TEST_ROOT/"
 }
 run_windows_test() {
   local relative path
   relative=${1#"$ROOT"/}
   [[ $relative != "$1" ]] || { echo "Windows test is outside test root: $1" >&2; exit 1; }
+  shift
+  if [[ -z $WINDOWS_TEST_ROOT ]]; then stage_windows_tests; fi
   path=$(wslpath -w "$WINDOWS_TEST_ROOT/$relative")
   printf 'test_start file=%s\n' "$path"
   # RemoteSigned treats WSL's UNC path as remote. Run the unchanged fixture copy
   # from local Windows TEMP instead of weakening or bypassing execution policy.
-  pwsh.exe -NoLogo -NoProfile -NonInteractive -File "$path" </dev/null
+  # Nested pwsh processes inherit the process cwd, not the script directory.
+  (cd -- "$WINDOWS_TEST_ROOT" && pwsh.exe -NoLogo -NoProfile -NonInteractive -File "$path" "$@" </dev/null)
   printf 'test_pass file=%s\n' "$path"
 }
 
@@ -61,17 +73,12 @@ run_fast() {
   "$ROOT/tests/test-setup-and-cli.sh"
   bash "$ROOT/home/test-source-measurement.sh"
   "$ROOT/home/test-scheduler.sh"
-  "$ROOT/home/test-scheduler-mutations.sh"
-  stage_windows_tests
   run_windows_test "$ROOT/tests/Test-TestProcess.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeWindows.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeSchedulingShadow.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeSchedulingStateAdapter.ps1"
-  run_windows_test "$ROOT/home/Test-WslHomeSchedulingStateAdapterMutations.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeLongJobConsent.ps1"
-  run_windows_test "$ROOT/home/Test-WslHomeLongJobConsentMutations.ps1"
   run_windows_test "$ROOT/home/Test-WslHomeSchedulingMigration.ps1"
-  run_windows_test "$ROOT/home/Test-WslHomeSchedulingMigrationMutations.ps1"
   run_windows_test "$ROOT/system/Test-WslSystemBackup.ps1"
   run_windows_test "$ROOT/system/Test-WslBackupStatus.ps1"
 
@@ -95,6 +102,19 @@ run_fast() {
   echo 'WSL backup fast test lane passed.'
 }
 
+run_mutations() {
+  local component
+  for component in "$@"; do
+    case "$component" in
+      scheduler) bash "$ROOT/home/test-scheduler-mutations.sh" ;;
+      shadow) run_windows_test "$ROOT/home/Test-WslHomeSchedulingShadow.ps1" -IncludeMutations ;;
+      state) run_windows_test "$ROOT/home/Test-WslHomeSchedulingStateAdapterMutations.ps1" ;;
+      consent) run_windows_test "$ROOT/home/Test-WslHomeLongJobConsentMutations.ps1" ;;
+      migration) run_windows_test "$ROOT/home/Test-WslHomeSchedulingMigrationMutations.ps1" ;;
+    esac
+  done
+}
+
 run_integration() {
   require restic
   bash "$ROOT/system/test-combined-home-copy.sh"
@@ -113,8 +133,13 @@ run_integration() {
   echo 'WSL backup integration test lane passed.'
 }
 
+components=(scheduler shadow state consent migration)
 case "$LANE" in
   fast) run_fast ;;
+  mutations)
+    if [[ $# == 2 ]]; then components=("$2"); fi
+    run_mutations "${components[@]}"
+    ;;
   integration) run_integration ;;
-  all) run_fast; run_integration ;;
+  all) run_fast; run_mutations "${components[@]}"; run_integration ;;
 esac
