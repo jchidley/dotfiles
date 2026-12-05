@@ -1,9 +1,10 @@
-{{- /* Preserve machine-local identity and Pi runtime changelog state; never copy them between machines. */ -}}
+{{- /* Read runtime state and opted-in local skill collections from this machine only. */ -}}
 {{- $liveSettings := dict -}}
 {{- $settingsPath := joinPath .chezmoi.homeDir ".pi" "agent" "settings.json" -}}
 {{- if stat $settingsPath -}}
 {{- $liveSettings = include $settingsPath | fromJson -}}
 {{- end -}}
+{{- $localSources := list (joinPath .chezmoi.homeDir "git" "mattpocock-skills") (joinPath .chezmoi.homeDir "git" "pstack") -}}
 {
 {{- if hasKey $liveSettings "lastChangelogVersion" }}
   "lastChangelogVersion": {{ $liveSettings.lastChangelogVersion | toJson }},
@@ -43,7 +44,6 @@
       "skills": [
         "!**/*",
         "+skills/balls-mode",
-        "+skills/brave-search",
         "+skills/browser-tools",
         "+skills/codex-status",
         "+skills/docs-rationalisation",
@@ -54,7 +54,6 @@
         "+skills/openai-docs",
         "+skills/pi-release-adoption",
         "+skills/pi-session-history",
-        "+skills/pi-warden-rules",
         "+skills/project-portfolio",
         "+skills/project-standards",
         "+skills/property-testing",
@@ -68,9 +67,13 @@
       ]
     },
     "npm:pi-typesafe",
-    "npm:pi-warden",
     "git:github.com/giuseppecrj/pi-herdr-agents@main",
     "npm:pi-copy-message"
+{{- range (get $liveSettings "packages" | default (list)) }}
+{{- if and (kindIs "map" .) (has (get . "source") $localSources) }},
+    {{ . | toJson }}
+{{- end }}
+{{- end }}
   ],
   "enabledModels": [
     "openai/gpt-6.2-sol",

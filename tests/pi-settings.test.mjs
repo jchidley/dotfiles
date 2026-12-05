@@ -5,10 +5,10 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
-const template = resolve(import.meta.dirname, '../private_dot_pi/agent/settings.json.tmpl');
+const template = resolve(import.meta.dirname, '../private_dot_pi/agent/private_settings.json.tmpl');
 
 for (const os of ['linux', 'windows']) {
-  test(`current Pi settings render on ${os}, preserving only local runtime state`, (t) => {
+  test(`current Pi settings render on ${os}, preserving local runtime state and selected skill collections`, (t) => {
     const home = mkdtempSync(join(tmpdir(), 'pi-settings-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
     function render() {
@@ -36,19 +36,37 @@ for (const os of ['linux', 'windows']) {
     assert.equal('deviceId' in fresh, false);
     assert.equal('extensionChangelogVersions' in fresh, false);
     assert.deepEqual(fresh.packages.slice(1), [
-      'npm:pi-typesafe', 'npm:pi-warden',
+      'npm:pi-typesafe',
       'git:github.com/giuseppecrj/pi-herdr-agents@main', 'npm:pi-copy-message',
     ]);
     assert.equal(fresh.packages[0].source, '../../git/agent-skills');
     assert.ok(fresh.packages[0].skills.includes('!**/*'));
+    assert.ok(fresh.packages[0].skills.includes('+skills/web-search'));
+    assert.ok(!fresh.packages[0].skills.includes('+skills/brave-search'));
+    assert.ok(!fresh.packages[0].skills.includes('+skills/pi-warden-rules'));
     mkdirSync(join(home, '.pi/agent'), { recursive: true });
     const deviceId = '00000000-0000-4000-8000-000000000001';
     const lastChangelogVersion = '1.8.0';
     const extensionChangelogVersions = { '{"source":"npm:pi-copy-message","scope":"user"}': '4.0.19' };
-    writeFileSync(join(home, '.pi/agent/settings.json'), JSON.stringify({
+    const local = [
+      { source: join(home, 'git', 'mattpocock-skills'), skills: ['!**/*', '+skills/engineering/tdd'], extensions: [] },
+      { source: join(home, 'git', 'pstack'), skills: ['!**/*', '+skills/architect'], prompts: [] },
+    ];
+    const settings = join(home, '.pi/agent/settings.json');
+    writeFileSync(settings, JSON.stringify({
       deviceId, lastChangelogVersion, extensionChangelogVersions,
       defaultProvider: 'obsolete', extraRuntimeField: 'not-managed',
+      packages: [
+        local[0], 'npm:pi-warden', local[1],
+        { source: join(home, 'other', 'git', 'pstack'), skills: ['+skills/architect'] },
+      ],
     }));
-    assert.deepEqual(render(), { ...fresh, deviceId, lastChangelogVersion, extensionChangelogVersions });
+    const reconciled = render();
+    assert.deepEqual(reconciled, {
+      ...fresh, deviceId, lastChangelogVersion, extensionChangelogVersions,
+      packages: [...fresh.packages, ...local],
+    });
+    writeFileSync(settings, JSON.stringify(reconciled));
+    assert.deepEqual(render(), reconciled);
   });
 }
