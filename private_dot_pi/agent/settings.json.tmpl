@@ -1,11 +1,13 @@
-{{- /* Preserve this installation's identity; never copy an ID between machines. */ -}}
+{{- /* Preserve machine-local identity and Pi runtime changelog state; never copy them between machines. */ -}}
 {{- $liveSettings := dict -}}
 {{- $settingsPath := joinPath .chezmoi.homeDir ".pi" "agent" "settings.json" -}}
 {{- if stat $settingsPath -}}
 {{- $liveSettings = include $settingsPath | fromJson -}}
 {{- end -}}
 {
-  "lastChangelogVersion": "1.0.1",
+{{- if hasKey $liveSettings "lastChangelogVersion" }}
+  "lastChangelogVersion": {{ $liveSettings.lastChangelogVersion | toJson }},
+{{- end }}
   "defaultProvider": "openai",
   "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "high",
@@ -79,6 +81,9 @@
   "hideThinkingBlock": true,
 {{- if hasKey $liveSettings "deviceId" }}
   "deviceId": {{ $liveSettings.deviceId | toJson }},
+{{- end }}
+{{- if hasKey $liveSettings "extensionChangelogVersions" }}
+  "extensionChangelogVersions": {{ $liveSettings.extensionChangelogVersions | toJson }},
 {{- end }}
   "fullscreenCopyOnSelect": true
 }

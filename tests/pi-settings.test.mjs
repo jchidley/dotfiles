@@ -8,7 +8,7 @@ import test from 'node:test';
 const template = resolve(import.meta.dirname, '../private_dot_pi/agent/settings.json.tmpl');
 
 for (const os of ['linux', 'windows']) {
-  test(`current Pi settings render on ${os}, preserving only local identity`, (t) => {
+  test(`current Pi settings render on ${os}, preserving only local runtime state`, (t) => {
     const home = mkdtempSync(join(tmpdir(), 'pi-settings-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
     function render() {
@@ -20,11 +20,11 @@ for (const os of ['linux', 'windows']) {
     }
     const fresh = render();
     assert.equal(fresh.defaultProvider, 'openai');
-    assert.equal(fresh.defaultModel, 'gpt-6.1-sol');
-    assert.equal(fresh.defaultThinkingLevel, 'medium');
-    assert.equal(fresh.lastChangelogVersion, '1.0.1');
+    assert.equal(fresh.defaultModel, 'gpt-6.2-sol');
+    assert.equal(fresh.defaultThinkingLevel, 'high');
+    assert.equal('lastChangelogVersion' in fresh, false);
     assert.deepEqual(fresh.enabledModels, [
-      'openai/gpt-6.1-sol', 'openai/gpt-6-astra', 'openai/gpt-6-luna',
+      'openai/gpt-6.2-sol', 'openai/gpt-6.2-astra', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra',
     ]);
     assert.deepEqual(fresh.defaultTools, os === 'windows'
       ? ['read', 'powershell', 'edit', 'write', 'codemode'] : ['+codemode']);
@@ -34,6 +34,7 @@ for (const os of ['linux', 'windows']) {
     assert.equal(fresh.hideThinkingBlock, true);
     assert.equal(fresh.fullscreenCopyOnSelect, true);
     assert.equal('deviceId' in fresh, false);
+    assert.equal('extensionChangelogVersions' in fresh, false);
     assert.deepEqual(fresh.packages.slice(1), [
       'npm:pi-typesafe', 'npm:pi-warden',
       'git:github.com/giuseppecrj/pi-herdr-agents@main', 'npm:pi-copy-message',
@@ -42,9 +43,12 @@ for (const os of ['linux', 'windows']) {
     assert.ok(fresh.packages[0].skills.includes('!**/*'));
     mkdirSync(join(home, '.pi/agent'), { recursive: true });
     const deviceId = '00000000-0000-4000-8000-000000000001';
+    const lastChangelogVersion = '1.8.0';
+    const extensionChangelogVersions = { '{"source":"npm:pi-copy-message","scope":"user"}': '4.0.19' };
     writeFileSync(join(home, '.pi/agent/settings.json'), JSON.stringify({
-      deviceId, defaultProvider: 'obsolete', extraRuntimeField: 'not-managed',
+      deviceId, lastChangelogVersion, extensionChangelogVersions,
+      defaultProvider: 'obsolete', extraRuntimeField: 'not-managed',
     }));
-    assert.deepEqual(render(), { ...fresh, deviceId });
+    assert.deepEqual(render(), { ...fresh, deviceId, lastChangelogVersion, extensionChangelogVersions });
   });
 }
