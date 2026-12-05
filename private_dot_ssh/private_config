@@ -1,3 +1,6 @@
+# Optional machine-local host definitions (unmanaged by chezmoi).
+Include ~/.ssh/local.conf
+
 # Debian NUC: canonical name plus interface aliases.
 # Connect through either stable LAN address, independent of stale DNS.
 Host wykh32j-deb wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home
