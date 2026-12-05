@@ -8,6 +8,12 @@ If cancelled or unsuccessful, the shell reports that credentials remain locked. 
 
 Windows PowerShell and background commands do not own password prompts. AK retrieval outside the login coordinator uses cached GPG access or fails. Direnv exports only the existing allowlist and cannot trigger pinentry. Restic's proposed provider likewise requests cached-only access.
 
+## GitHub access for agents
+
+Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, and Windows `gh` uses its native keyring. WSL does not borrow either credential. In a trusted WSL login, the managed direnv profile requests the GitHub token from AK; Git for github.com and gist.github.com delegates HTTPS authentication to `gh`. Use a provider-expiring token in AK. Do not use `gh auth login` to create a second, persistent WSL login. Without the token, authenticated operations should fail rather than fall back to a plaintext `hosts.yml` credential.
+
+Choose isolation at launch. A local-only agent can edit, diff and commit without GitHub credentials. Do not start an isolated agent with the whole trusted direnv environment or expose Windows drives/interop, AK/GPG/SSH agent sockets, or the trusted home directory. Give a run that needs GitHub only the repository access and lifetime its work requires; a trusted host process can push its reviewed commits instead. A token already passed to a process remains usable until GitHub expires or revokes it, even after the local unlock window closes.
+
 ## Ownership
 
 - `dot_bashrc.tmpl` supplies the standard Bash entrypoint and loads `~/.bashrc_custom`; it no longer embeds a duplicate custom configuration.

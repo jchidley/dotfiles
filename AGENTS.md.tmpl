@@ -14,6 +14,8 @@ Use a stable component directory only when it is intentionally an independent pr
 
 ## Shell and Windows/WSL boundaries
 
+Windows is the primary security boundary. Run agents in WSL by default; choose sandboxed or trusted execution per task. WSL with Windows drives or interop is not a sandbox. For isolated runs, expose only the required workspace and tools, not Windows access, the vault, agent sockets, or the trusted shell’s environment.
+
 Use the destination OS's native shell: Bash inside Linux or WSL, and PowerShell for Windows-native automation. On the machine where Pi runs directly (including its local Windows/WSL boundary), require PowerShell 7 (`pwsh.exe`); never use Windows PowerShell 5.1 or Git Bash as a local fallback. This PowerShell 7 requirement does not apply to remote machines: use the remote machine's available PowerShell version, including Windows PowerShell 5.1, with compatible commands. Do not require a remote PowerShell upgrade solely to satisfy the local policy.
 
 At Windows, MSYS, WSL, PowerShell, SSH, or unclear path boundaries, read `~/.pi/agent/lib/environment-support.md` and use the reviewed machine helpers it identifies. This is essential supporting machinery, not entry into an optional workflow. Ordinary same-shell commands need no environment probe. Use the managed launcher for consented long-running Windows-to-WSL Node jobs.
@@ -26,6 +28,8 @@ Pi 0.85+ built-in file tools resolve relative paths and supported Windows/WSL al
 The Pi `uv` extension enforces the mechanical boundary.
 
 ## Secrets (`ak`)
+
+AK supplies approved secrets during the time-limited WSL unlock window. Unlock expiry does not revoke a token already issued to a process; the provider controls token expiry. Local Git work needs no GitHub token.
 
 Approved low-risk secrets live in the GPG-encrypted vault for the WSL distro named by `~/.config/ak/vault.conf`. Never guess another distro, fall back to Windows Credential Manager, automate Bitwarden, print retrieved values, or store them in plaintext.
 

@@ -2,14 +2,16 @@
 	name = Jack Chidley
 	email = 7399749+jchidley@users.noreply.github.com
 [core]
-	editor = nvim
+	editor = hx
 	autocrlf = input
 	pager = delta
 {{- if eq .chezmoi.os "windows" }}
 	sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
 {{- end }}
+[init]
+	defaultBranch = main
 [interactive]
-	diffFilter = delta
+	diffFilter = delta --color-only
 [delta]
 	navigate = true
 	side-by-side = true
