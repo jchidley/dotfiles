@@ -2,37 +2,46 @@
 
 ## Managed configuration
 
-`private_dot_ssh/private_config` manages `~/.ssh/config`.
-`private_dot_ssh/private_wykh32j-route.cjs` manages
-`~/.ssh/wykh32j-route.cjs` with private permissions.
+`private_dot_ssh/private_config` manages `~/.ssh/config` on Windows and Linux.
 
-The Debian machine's canonical SSH name is `wykh32j-deb`. Its interface names
-`wykh32j-wifi` and `wykh32j`, including their `.chidley.home` forms, use the
-same transport. The obsolete `debian-nuc` alias is not configured.
+| SSH alias | Router DNS name | Debian interface |
+| --- | --- | --- |
+| `wykh32j-deb` (default), `wykh32j-deb-wifi` | `wykh32j-deb.chidley.home` | Wi-Fi, `10.0.1.124` |
+| `wykh32j-deb-eth` (manual fallback) | `wykh32j-deb-eth.chidley.home` | Ethernet, `10.0.1.104` |
 
-The Node transport tries TCP port 22 at `10.0.1.124`, then `10.0.1.104` if the
-first connection fails or takes more than three seconds. It bypasses DNS.
-The first reachable port wins: SSH, not the transport, authenticates the host.
-A wrong host key fails closed; it does not trigger a retry of another address.
-This matters because the same physical machine can boot another OS.
+The Alpine router at `10.0.0.1` owns those DNS records and DHCP reservations
+in `/etc/dnsmasq-nucs.conf`. Unbound forwards `chidley.home` to dnsmasq. Keep
+the generic and other OS names on their existing addresses. Validate config
+changes with `dnsmasq --test`, reload by restarting dnsmasq, verify DNS and SSH,
+then review `lbu status` before saving with `lbu commit`.
+
+The older SSH aliases, including `wykh32j-deb.local`, also select the default
+Wi-Fi route. SSH does not depend on mDNS or a Node proxy. Ethernet fallback
+requires explicitly selecting `wykh32j-deb-eth`; an existing connection can
+drop when its interface goes down. The obsolete `debian-nuc` alias is not
+configured.
 
 Prerequisites remain machine-local and are not copied into this repository:
 
-- Node on `PATH` and the private identity `~/.ssh/id_ed25519`.
+- The private identity `~/.ssh/id_ed25519`.
 - The independently verified Debian host key under
   `wykh32j-deb.chidley.home` in `~/.ssh/nuc-known_hosts`.
 - Optional additional OS-specific aliases in `~/.ssh/nuc-names.conf`, included
-  after the canonical routing block. OpenSSH ignores a missing include file.
+  after the managed Debian block. Keep the Debian entry in the managed config
+  only. OpenSSH ignores a missing include file.
 
 Do not disable host-key checking or automatically trust a newly observed key to
 make a route work. Provision verified host trust separately on a new machine.
 
-Apply only these managed files:
+Apply only the managed SSH config:
 
 ```bash
-chezmoi diff ~/.ssh/config ~/.ssh/wykh32j-route.cjs
-chezmoi apply ~/.ssh/config ~/.ssh/wykh32j-route.cjs
+chezmoi diff ~/.ssh/config
+chezmoi apply ~/.ssh/config
 ```
+
+Existing installations may still have an unused `~/.ssh/wykh32j-route.cjs`
+from before the migration.
 
 ## Herdr machine-local state
 
@@ -56,12 +65,11 @@ node --test tests/ssh-routing.test.mjs
 bash scripts/bootstrap/test-bootstrap.sh
 herdr machine list
 ssh -o BatchMode=yes wykh32j-deb hostname
-ssh -o BatchMode=yes wykh32j-wifi hostname
-ssh -o BatchMode=yes wykh32j hostname
+ssh -o BatchMode=yes wykh32j-deb-wifi hostname
+ssh -o BatchMode=yes wykh32j-deb-eth hostname
 ```
 
-The automated transport tests simulate first-route success, error/timeout
-fallback, both routes unavailable, established-connection failure, and invalid
-ports. Configuration tests check all six aliases and strict host trust.
-A successful live connection alone does not prove the second address works;
-`.104` requires a separate live observation when available.
+The configuration tests check that every Debian alias connects directly and
+keeps the pinned host key. To verify either link works alone, make a fresh
+connection through Ethernet with Wi-Fi down, then through Wi-Fi with Ethernet
+down.

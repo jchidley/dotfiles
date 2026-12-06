@@ -1,12 +1,16 @@
 # Optional machine-local host definitions (unmanaged by chezmoi).
 Include ~/.ssh/local.conf
 
-# Debian NUC: canonical name plus interface aliases.
-# Connect through either stable LAN address, independent of stale DNS.
-Host wykh32j-deb wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home
-  HostName wykh32j-deb
+# Debian NUC: use the router's LAN DNS. Wi-Fi is the default.
+Host wykh32j-deb wykh32j-deb-wifi wykh32j-deb.local wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home
+  HostName wykh32j-deb.chidley.home
+
+Host wykh32j-deb-eth wykh32j-deb-eth.chidley.home
+  HostName wykh32j-deb-eth.chidley.home
+
+# Both interfaces must present the same independently verified Debian host key.
+Host wykh32j-deb wykh32j-deb-wifi wykh32j-deb.local wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home wykh32j-deb-eth wykh32j-deb-eth.chidley.home
   User jack
-  ProxyCommand node ~/.ssh/wykh32j-route.cjs %p
   HostKeyAlias wykh32j-deb.chidley.home
   UserKnownHostsFile ~/.ssh/nuc-known_hosts
   StrictHostKeyChecking yes
