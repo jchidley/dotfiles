@@ -1,10 +1,13 @@
 #requires -Version 7.0
-# Idempotently apply the Windows Terminal preferences that are worth managing.
+# Idempotently apply portable Windows Terminal preferences while preserving
+# machine-specific profiles, actions, schemes, and other Windows Terminal state.
 # Do not manage the live settings.json with chezmoi: Windows Terminal rewrites it.
 
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string]$SettingsPath = (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json')
+    [string]$SettingsPath = (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'),
+    [string]$DebianDistro = '',
+    [string]$VaultConfigPath = (Join-Path $env:USERPROFILE '.config\ak\vault.conf')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $windowsPowerShellGuid = '{61c54bbd-c2c6-5271-96e7-009a87ff44bf}'
 $commandPromptGuid = '{0caa0dad-35be-5f56-a8ff-afceeeaa6101}'
 $powerShellCoreGuid = '{574e775e-4f2a-5b96-ac1e-a2962a402336}'
+$defaultDebianGuid = '{58ad8b0c-3ef8-5f4d-bc6f-13e4c00f2530}'
 $debian4Guid = '{4eeffcc0-18c0-5b29-b6c3-02305b49996d}'
 $lfsBuilderGuid = '{019eae77-1a16-5569-b272-c73b29fdf035}'
 $herdrGuid = '{ed03c588-ea88-47d4-9e2d-ebfb2913b0ba}'
@@ -35,6 +39,22 @@ function Remove-JsonProperty($Object, [string]$Name) {
     }
 }
 
+function Resolve-DebianDistro([string]$Override, [string]$VaultPath) {
+    if (-not [string]::IsNullOrWhiteSpace($Override)) {
+        return $Override.Trim()
+    }
+    if ($VaultPath -and (Test-Path -LiteralPath $VaultPath)) {
+        $entries = @(Get-Content -LiteralPath $VaultPath | Where-Object { $_ -match '^wsl_distro=' })
+        if ($entries.Count -eq 1) {
+            $distro = ($entries[0] -replace '^wsl_distro=', '').Trim()
+            if ($distro -match '^[A-Za-z0-9._-]+$') {
+                return $distro
+            }
+        }
+    }
+    return 'Debian'
+}
+
 function Get-ProfileList($Settings) {
     if (-not $Settings.PSObject.Properties['profiles']) {
         Set-JsonProperty $Settings 'profiles' ([pscustomobject]@{})
@@ -52,6 +72,25 @@ function Get-ProfileList($Settings) {
 
 function Set-ProfileList($Settings, [System.Collections.ArrayList]$List) {
     Set-JsonProperty $Settings.profiles 'list' @($List.ToArray())
+}
+
+function Find-ProfileByGuid($Settings, [string]$Guid) {
+    foreach ($candidate in (Get-ProfileList $Settings)) {
+        if ($candidate.guid -eq $Guid) { return $candidate }
+    }
+    return $null
+}
+
+function Resolve-DebianProfileGuid($Settings, [string]$DistroName) {
+    foreach ($candidate in (Get-ProfileList $Settings)) {
+        if ($candidate.PSObject.Properties['name'] -and $candidate.name -eq $DistroName -and $candidate.guid) {
+            return [string]$candidate.guid
+        }
+    }
+    if ($DistroName -eq 'Debian4') {
+        return $debian4Guid
+    }
+    return $defaultDebianGuid
 }
 
 function Ensure-Profile($Settings, [hashtable]$Desired) {
@@ -86,17 +125,17 @@ function Ensure-Profile($Settings, [hashtable]$Desired) {
     Set-ProfileList $Settings $list
 }
 
-function Set-ProfileOrder($Settings, [string[]]$Guids) {
+function Set-ProfileOrder($Settings, [string[]]$PrimaryGuids) {
     $list = Get-ProfileList $Settings
     $ordered = New-Object System.Collections.ArrayList
 
-    foreach ($profile in $list) {
-        if ($profile.guid -notin $Guids) { [void]$ordered.Add($profile) }
-    }
-    foreach ($guid in $Guids) {
+    foreach ($guid in $PrimaryGuids) {
         foreach ($profile in $list) {
             if ($profile.guid -eq $guid) { [void]$ordered.Add($profile); break }
         }
+    }
+    foreach ($profile in $list) {
+        if ($profile.guid -notin $PrimaryGuids) { [void]$ordered.Add($profile) }
     }
 
     Set-ProfileList $Settings $ordered
@@ -197,20 +236,25 @@ Ensure-Scheme $settings @{
     selectionBackground = '#7C6F64'
 }
 
-# The menu is intentionally small: three primary profiles, Command Prompt last,
-# and only generated profiles that cannot be removed are hidden.
+# Always hide Windows PowerShell 5.1; hide LFS-Builder only if already present on this machine.
 Ensure-Profile $settings @{
     guid = $windowsPowerShellGuid
     name = 'Windows PowerShell (unsupported)'
     commandline = '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe'
     hidden = $true
 }
-Ensure-Profile $settings @{
-    guid = $lfsBuilderGuid
-    name = 'LFS-Builder'
-    hidden = $true
+if (Find-ProfileByGuid $settings $lfsBuilderGuid) {
+    Ensure-Profile $settings @{
+        guid = $lfsBuilderGuid
+        name = 'LFS-Builder'
+        hidden = $true
+    }
 }
 
+$resolvedDebianDistro = Resolve-DebianDistro -Override $DebianDistro -VaultPath $VaultConfigPath
+$resolvedDebianGuid = Resolve-DebianProfileGuid -Settings $settings -DistroName $resolvedDebianDistro
+
+# Core profiles present across every Windows machine.
 Ensure-Profile $settings @{
     guid = $powerShellCoreGuid
     name = 'PowerShell 7'
@@ -226,9 +270,9 @@ Ensure-Profile $settings @{
     hidden = $false
 }
 Ensure-Profile $settings @{
-    guid = $debian4Guid
-    name = 'Debian4'
-    commandline = 'wsl.exe -d Debian4 -u jack --exec bash --login'
+    guid = $resolvedDebianGuid
+    name = $resolvedDebianDistro
+    commandline = "wsl.exe -d $resolvedDebianDistro -u jack --exec bash --login"
     startingDirectory = '~'
     icon = '%LOCALAPPDATA%\dotfiles\icons\debian-official-swirl.png'
     hidden = $false
@@ -241,9 +285,9 @@ Ensure-Profile $settings @{
     hidden = $false
 }
 
-# Windows Terminal renders profiles in list order. Keep Command Prompt available
-# for compatibility while placing it after the primary profiles.
-Set-ProfileOrder $settings @($powerShellCoreGuid, $herdrGuid, $debian4Guid, $commandPromptGuid)
+# Place the four core profiles first in a consistent order; preserve any
+# machine-specific profiles untouched after them.
+Set-ProfileOrder $settings @($powerShellCoreGuid, $herdrGuid, $resolvedDebianGuid, $commandPromptGuid)
 Set-JsonProperty $settings 'defaultProfile' $powerShellCoreGuid
 
 $newJson = $settings | ConvertTo-Json -Depth 100

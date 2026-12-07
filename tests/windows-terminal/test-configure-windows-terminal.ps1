@@ -29,10 +29,21 @@ function Get-Profile($Settings, [string]$Guid) {
 
 try {
     $null = New-Item -ItemType Directory -Path $work
-    $settingsPath = Join-Path $work 'settings.json'
-    Copy-Item -LiteralPath $inputFixture -Destination $settingsPath
 
-    & $scriptPath -SettingsPath $settingsPath
+    # Scenario 1: machine configured with Debian4 in vault.conf and an existing LFS-Builder profile.
+    $vaultDebian4 = Join-Path $work 'vault-debian4.conf'
+    Set-Content -LiteralPath $vaultDebian4 -Value "wsl_distro=Debian4"
+    $settingsPath = Join-Path $work 'settings.json'
+    $inputObj = Get-Content -LiteralPath $inputFixture -Raw | ConvertFrom-Json
+    $inputObj.profiles.list += [pscustomobject]@{
+        guid = '{019eae77-1a16-5569-b272-c73b29fdf035}'
+        name = 'LFS-Builder'
+        source = 'Microsoft.WSL'
+        hidden = $false
+    }
+    Set-Content -LiteralPath $settingsPath -Value ($inputObj | ConvertTo-Json -Depth 100)
+
+    & $scriptPath -SettingsPath $settingsPath -VaultConfigPath $vaultDebian4
     $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
 
     Assert-Equal $settings.copyFormatting $expected.copyFormatting 'copyFormatting policy differs'
@@ -67,11 +78,14 @@ try {
     Assert-Equal $debian4.commandline 'wsl.exe -d Debian4 -u jack --exec bash --login' 'Debian4 must explicitly launch login Bash'
     Assert-Equal $debian4.icon '%LOCALAPPDATA%\dotfiles\icons\debian-official-swirl.png' 'Debian4 custom icon differs'
     Assert-True (-not $debian4.PSObject.Properties['source']) 'Debian4 profile remained dynamically sourced'
-    Assert-Equal $lfsBuilder.hidden $true 'LFS-Builder profile was not suppressed'
+    Assert-Equal $lfsBuilder.hidden $true 'existing LFS-Builder profile was not suppressed'
     Assert-Equal $commandPrompt.hidden $false 'Command Prompt is hidden'
     Assert-Equal $commandPrompt.commandline '%SystemRoot%\System32\cmd.exe' 'Command Prompt command line differs'
     Assert-Equal $commandPrompt.icon '%SystemRoot%\System32\cmd.exe' 'Command Prompt standard icon differs'
-    Assert-Equal @($settings.profiles.list)[-1].guid $commandPrompt.guid 'Command Prompt is not last in the managed menu order'
+
+    # Core four profiles come first in consistent order; machine-specific profiles stay preserved after them.
+    $topFour = @($settings.profiles.list[0..3] | ForEach-Object { $_.guid })
+    Assert-Equal ($topFour -join ',') ($powerShell7.guid, $herdr.guid, $debian4.guid, $commandPrompt.guid -join ',') 'core profile order differs'
 
     Assert-Equal $settings.disableAnimations $expected.preserved.disableAnimations 'unmanaged animation setting was not preserved'
     Assert-Equal @($settings.actions).Count $expected.preserved.actionsCount 'unmanaged actions were not preserved'
@@ -82,31 +96,47 @@ try {
     Assert-Equal ($settings.schemes | Where-Object { $_.name -eq 'Gruvbox Dark (Hard)' }).background $expected.gruvboxBackground 'managed Gruvbox scheme was not replaced'
 
     $firstHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $settingsPath).Hash
-    & $scriptPath -SettingsPath $settingsPath
+    & $scriptPath -SettingsPath $settingsPath -VaultConfigPath $vaultDebian4
     $secondHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $settingsPath).Hash
     Assert-Equal $secondHash $firstHash 'second application was not idempotent'
 
+    # Scenario 2: another Windows machine with standard Debian (no vault.conf, no LFS-Builder).
+    $otherPath = Join-Path $work 'other-settings.json'
+    Copy-Item -LiteralPath $inputFixture -Destination $otherPath
+    $missingVault = Join-Path $work 'nonexistent-vault.conf'
+    & $scriptPath -SettingsPath $otherPath -VaultConfigPath $missingVault
+    $other = Get-Content -LiteralPath $otherPath -Raw | ConvertFrom-Json
+    $stdDebian = Get-Profile $other '{58ad8b0c-3ef8-5f4d-bc6f-13e4c00f2530}'
+    Assert-Equal $stdDebian.name 'Debian' 'standard Debian profile name differs'
+    Assert-Equal $stdDebian.commandline 'wsl.exe -d Debian -u jack --exec bash --login' 'standard Debian commandline differs'
+    Assert-Equal $stdDebian.hidden $false 'standard Debian profile remained hidden'
+    Assert-True ($null -eq (Get-Profile $other '{4eeffcc0-18c0-5b29-b6c3-02305b49996d}')) 'Debian4 should not be injected on a standard Debian machine'
+    Assert-True ($null -eq (Get-Profile $other '{019eae77-1a16-5569-b272-c73b29fdf035}')) 'LFS-Builder should not be injected when absent'
+    Assert-True ($null -ne (Get-Profile $other '{11111111-1111-1111-1111-111111111111}')) 'machine-specific custom profile was not preserved'
+
+    # Scenario 3: -WhatIf makes no changes on existing or missing files.
     $whatIfPath = Join-Path $work 'whatif-settings.json'
     Copy-Item -LiteralPath $inputFixture -Destination $whatIfPath
     $beforeWhatIf = (Get-FileHash -Algorithm SHA256 -LiteralPath $whatIfPath).Hash
-    & $scriptPath -SettingsPath $whatIfPath -WhatIf
+    & $scriptPath -SettingsPath $whatIfPath -VaultConfigPath $vaultDebian4 -WhatIf
     $afterWhatIf = (Get-FileHash -Algorithm SHA256 -LiteralPath $whatIfPath).Hash
     Assert-Equal $afterWhatIf $beforeWhatIf '-WhatIf modified settings'
 
     $newSettingsPath = Join-Path $work 'new\settings.json'
-    & $scriptPath -SettingsPath $newSettingsPath
+    & $scriptPath -SettingsPath $newSettingsPath -VaultConfigPath $missingVault
     $newSettings = Get-Content -LiteralPath $newSettingsPath -Raw | ConvertFrom-Json
     Assert-Equal $newSettings.defaultProfile $expected.defaultProfile 'PowerShell 7 was not selected for new settings'
-    Assert-Equal @($newSettings.profiles.list)[-1].guid '{0caa0dad-35be-5f56-a8ff-afceeeaa6101}' 'Command Prompt is not last in new settings'
+    $newTopFour = @($newSettings.profiles.list[0..3] | ForEach-Object { $_.guid })
+    Assert-Equal ($newTopFour -join ',') ('{574e775e-4f2a-5b96-ac1e-a2962a402336},{ed03c588-ea88-47d4-9e2d-ebfb2913b0ba},{58ad8b0c-3ef8-5f4d-bc6f-13e4c00f2530},{0caa0dad-35be-5f56-a8ff-afceeeaa6101}') 'core order differs in new settings'
 
     $newWhatIfPath = Join-Path $work 'whatif-new\settings.json'
-    & $scriptPath -SettingsPath $newWhatIfPath -WhatIf
+    & $scriptPath -SettingsPath $newWhatIfPath -VaultConfigPath $missingVault -WhatIf
     Assert-True (-not (Test-Path -LiteralPath (Split-Path -Parent $newWhatIfPath))) '-WhatIf created a settings directory'
 
     $leftovers = @(Get-ChildItem -LiteralPath $work -Recurse -File | Where-Object { $_.Name -match '\.(tmp|bak)$' })
     Assert-Equal $leftovers.Count 0 'atomic writer left temporary files behind'
 
-    Write-Host 'PASS: Windows Terminal configuration is selective, conditional, atomic, idempotent, and WhatIf-safe'
+    Write-Host 'PASS: Windows Terminal configuration is selective, multi-machine safe, atomic, idempotent, and WhatIf-safe'
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

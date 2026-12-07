@@ -35,7 +35,16 @@ $env:PI_TYPESAFE_ENABLED = '1'
 
 # --- WSL shortcuts ---
 function deb {
-    wsl.exe -d Debian4 -u jack --cd '~' --exec bash --login
+    $distro = 'Debian'
+    if (Test-Path $script:AkVaultConfig) {
+        try {
+            Initialize-AkVault
+            if ($script:AkWslDistro) { $distro = $script:AkWslDistro }
+        } catch {
+            $distro = 'Debian'
+        }
+    }
+    wsl.exe -d $distro -u jack --cd '~' --exec bash --login
 }
 
 # API Keys Manager
