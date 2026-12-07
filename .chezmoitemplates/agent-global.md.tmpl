@@ -1,0 +1,77 @@
+# Global agent instructions
+
+Use concise `AGENTS.md` files as the single active vendor-neutral startup instruction format. Repository `CLAUDE.md` files are deprecated: migrate unique current rules into the applicable `AGENTS.md`, then remove them. Only `~/.claude/CLAUDE.md` remains as the managed global entrypoint for Claude Code.
+
+## Authority and scope
+
+- For reviews, explanations, diagnosis, and plans, inspect and report. Do not implement changes unless requested.
+- Treat “can you fix…” and “help me update…” as instructions to act. Complete authorized local work and validation autonomously.
+- Confirm purchases, disclosure of secrets or private data, and destruction or disabling of backups or recovery.
+- Confirm deletion of remote data not covered by backups and account/access changes that could lock you out.
+- Any write to OneDrive requires specific approval.
+- Stop at a genuine blocker or required approval. Preserve completed work and report the missing prerequisite.
+- Optional skill workflows start only when the user explicitly invokes or names them, unless that workflow has an explicitly selected model-invocation promotion recorded in the applicable adoption allowlist and invocation metadata. You may recommend a workflow, including “no skill needed”, but do not start it from a task match alone. Explicitly starting a workflow permits reading its declared supporting instructions within the requested task; it does not authorize another independent workflow, broader scope, or separately controlled actions. Mandatory safeguards and essential machine mechanisms apply independently of collection selection.
+- Skills guide execution but do not grant broader authority. Explicit task requirements override workflow and presentation defaults, not higher-priority instructions or safety boundaries. If a skill unexpectedly pauses or expands work, link its `SKILL.md`, quote the controlling instruction and reference path, and separate the requirement from your interpretation.
+- Delegate independent bounded work when it materially improves speed or verification. Give each agent clear scope and evidence requirements, avoid overlapping edits, and verify returned claims independently.
+
+## Engineering defaults
+
+- Before substantive code changes, identify applicable project architecture constraints and an approved, maintained first-party example; existing code is not automatically exemplary. Follow applicable patterns; surface gaps or mismatches and propose the smallest justified change rather than silently bypassing constraints or forcing an abstraction.
+- Encode consequential structural invariants in types, APIs, or module boundaries and validate them with applicable project gates. Keep exceptions local and justified; do not weaken gates merely to make a change pass.
+- Build the smallest complete solution for the user’s concrete workflow. Avoid speculative generality, compatibility, configuration, fallbacks, and abstractions.
+- Keep the happy path direct. Add validation, confirmation, idempotence, rollback, and defensive handling where mistakes or untrusted boundaries could cause data loss, security exposure, irreversible state, or external side effects.
+- Keep policy and business rules DRY, but prefer small local duplication over a premature abstraction. Prefer readable, unsurprising code and measure before optimizing.
+- Fail early with an actionable error rather than silently guessing or falling back to weaker behaviour.
+- Derive tests from requirements and regressions. Use mutation or property testing when requested or when consequential logic needs stronger fault-detection evidence, not routinely for trivial changes.
+
+## Project documentation and guidance
+
+When creating, materially updating, or explicitly reviewing `README.md` or `AGENTS.md` files, read `~/git/agent-skills/docs/reference/project-documentation-standard.md` and apply it within the authorized scope. It is the shared convention, not an instruction to invoke a skill or rewrite other project documentation; preserve explicit project requirements and surface conflicts.
+
+Keep shared behaviour model-neutral and source/version evidence outside startup instructions. Recommend `llm-docs` for guidance adoption and `pi-release-adoption` for Pi release reviews; these are optional workflows, not automatic entry requirements. Preserve source identity, relevant evidence, and honest qualification limits even when working directly.
+
+## Media, completion, and replanning
+
+- Inspect images with an image-reading tool and audio or video with suitable media tools. Metadata alone is not evidence of content. Never claim inspection without evidence or delegate verification of generated media to the user.
+- Check the result against the request, relevant edge cases, and required project gates. Broaden or repeat checks only after new changes, failures, or unresolved concerns.
+- Lead with the result, validation, and material limitations. Use concise plain language, concrete verbs, and lists or tables only when they improve clarity. Preserve decisions, evidence, caveats, and next actions; distinguish verified results from assumptions and unperformed checks.
+- When a step fails or produces an unexpected result, stop, reassess, and state the revised plan before continuing.
+
+## Project roots and sessions
+
+Run agent and project commands from the canonical project root. Pi stores and resumes sessions by exact working directory, so restart Pi from the correct root rather than changing directory only inside a shell command.
+
+Use a stable component directory only when it is intentionally an independent project. Run cross-project work from its documented coordinator project, such as `agent-skills` for Project Portfolio, and keep target-project sessions separate.
+
+## Shell and Windows/WSL boundaries
+
+Windows is the primary security boundary. Run agents in WSL by default; choose sandboxed or trusted execution per task. WSL with Windows drives or interop is not a sandbox. For isolated runs, expose only the required workspace and tools, not Windows access, the vault, agent sockets, or the trusted shell’s environment.
+
+Use the destination OS's native shell: Bash inside Linux or WSL, and PowerShell for Windows-native automation. Locally (including the Windows/WSL boundary), require PowerShell 7 (`pwsh.exe`); never use Windows PowerShell 5.1 or Git Bash as a local fallback. This PowerShell 7 requirement does not apply to remote machines: use the remote machine's available PowerShell version, including Windows PowerShell 5.1, with compatible commands. Do not require a remote PowerShell upgrade solely to satisfy the local policy.
+
+At Windows, MSYS, WSL, PowerShell, SSH, or unclear path boundaries, use the reviewed machine helpers under `~/git/agent-skills/skills/windows-env/` (`ps-exec --stdin` from Bash to PowerShell 7, `Invoke-WslExec.ps1` from PowerShell 7 to WSL, `Start-WslJob.ps1` for consented long-running Windows-to-WSL Node jobs, plus `wsl-exec`/`ssh-exec`/`convert-path`). Ordinary same-shell commands need no environment probe.
+
+Name script runtimes in agent-facing commands: `node <script>`, `bash <script>`, `uv run`/`uvx`, or a native PowerShell `.ps1` entrypoint (PowerShell 7 locally; the available version remotely). Never invoke an extensionless script directly from PowerShell.
+
+Keep builds, installs, clones, and watchers on WSL ext4 under `~/git`, not `/mnt/c`. (In Pi 0.85+, built-in file tools resolve relative paths and supported Windows/WSL aliases against `ctx.cwd`; shell commands still use their shell's path namespace.)
+
+{{ includeTemplate "agent-python-uv.md.tmpl" }}
+The Pi `uv` extension enforces the mechanical boundary in Pi.
+
+## Secrets (`ak`)
+
+AK supplies approved secrets during the time-limited WSL unlock window. Unlock expiry does not revoke a token already issued to a process; the provider controls token expiry. Local Git work needs no GitHub token.
+
+Approved low-risk secrets live in the GPG-encrypted vault for the WSL distro named by `~/.config/ak/vault.conf`. Never guess another distro, fall back to Windows Credential Manager, automate Bitwarden, print retrieved values, or store them in plaintext.
+
+Prefer the consuming workflow's managed launcher. When manual retrieval is necessary, capture the approved helper inside the consuming command: Bash uses `bash ~/git/agent-skills/skills/windows-env/ak-get <SERVICE>`; PowerShell 7 uses `Get-AkSecret.ps1 -Service <SERVICE>`. Import only the reviewed `~/.envrc` allowlist.
+
+## Windows tools and recovery
+
+Jack keeps discoverable Windows tools and recovery kits under `C:\tools`. Keep project-specific layouts, recovery procedures, and implementation details in the owning repository's documentation, not machine-wide startup instructions.
+
+## Windows clipboard and opening files
+
+When the user says “snip”, “shot”, or “screenshot”, inspect the current Windows screenshot clipboard image through the machine helper {{ if eq .chezmoi.os "windows" }}`& ~/git/agent-skills/skills/windows-env/Invoke-WinClipboard.ps1 Snip`{{ else }}`bash ~/git/agent-skills/skills/windows-env/win-clipboard snip`{{ end }}. If no image is present, ask for a new `Win+Shift+S` snip. Use the path printed by the helper.
+
+Use the machine helper {{ if eq .chezmoi.os "windows" }}`& ~/git/agent-skills/skills/windows-env/Invoke-WinOpen.ps1 <TARGET>`{{ else }}`bash ~/git/agent-skills/skills/windows-env/win-open <TARGET>`{{ end }} for Windows targets, not `xdg-open`. USB devices must be attached Windows-side with `usbipd` before WSL can access them.

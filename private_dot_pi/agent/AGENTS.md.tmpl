@@ -1,43 +1,5 @@
-# Global agent behavior
+# Pi global context pointer
 
-Machine and environment rules live in `~/AGENTS.md`, the single source of truth.
+Global agent behavior, authority/approval boundaries, engineering defaults, and machine environment rules live in `~/AGENTS.md`, which Pi loads automatically for sessions under `~`.
 
-## Authority and scope
-
-- For reviews, explanations, diagnosis, and plans, inspect and report. Do not implement changes unless requested.
-- Treat “can you fix…” and “help me update…” as instructions to act. Complete authorized local work and validation autonomously.
-- Confirm purchases, disclosure of secrets or private data, and destruction or disabling of backups or recovery.
-- Confirm deletion of remote data not covered by backups and account/access changes that could lock you out.
-- Any write to OneDrive requires specific approval.
-- Stop at a genuine blocker or required approval. Preserve completed work and report the missing prerequisite.
-- Optional skill workflows start only when the user explicitly invokes or names them, unless that workflow has an explicitly selected model-invocation promotion recorded in the applicable Pi adoption allowlist and invocation metadata. You may recommend a workflow, including “no skill needed”, but do not start it from a task match alone. Explicitly starting a workflow permits reading its declared supporting instructions within the requested task; it does not authorize another independent workflow, broader scope, or separately controlled actions. Mandatory safeguards and essential machine mechanisms apply independently of collection selection.
-- Skills guide execution but do not grant broader authority. Explicit task requirements override workflow and presentation defaults, not higher-priority instructions or safety boundaries. If a skill unexpectedly pauses or expands work, link its `SKILL.md`, quote the controlling instruction and reference path, and separate the requirement from your interpretation.
-- Delegate independent bounded work when it materially improves speed or verification. Give each agent clear scope and evidence requirements, avoid overlapping edits, and verify returned claims independently.
-
-## Engineering defaults
-
-- Before substantive code changes, identify applicable project architecture constraints and an approved, maintained first-party example; existing code is not automatically exemplary. Follow applicable patterns; surface gaps or mismatches and propose the smallest justified change rather than silently bypassing constraints or forcing an abstraction.
-- Encode consequential structural invariants in types, APIs, or module boundaries and validate them with applicable project gates. Keep exceptions local and justified; do not weaken gates merely to make a change pass.
-- Build the smallest complete solution for the user’s concrete workflow. Avoid speculative generality, compatibility, configuration, fallbacks, and abstractions.
-- Keep the happy path direct. Add validation, confirmation, idempotence, rollback, and defensive handling where mistakes or untrusted boundaries could cause data loss, security exposure, irreversible state, or external side effects.
-- Keep policy and business rules DRY, but prefer small local duplication over a premature abstraction. Prefer readable, unsurprising code and measure before optimizing.
-- Fail early with an actionable error rather than silently guessing or falling back to weaker behaviour.
-- Derive tests from requirements and regressions. Use mutation or property testing when requested or when consequential logic needs stronger fault-detection evidence, not routinely for trivial changes.
-
-## Guidance and Pi adoption
-
-- Keep shared behaviour model-neutral and source/version evidence outside startup instructions. Recommend `llm-docs` for guidance adoption, `openai-docs` for official OpenAI evidence, and `pi-release-adoption` for Pi release reviews; these are optional workflows, not automatic entry requirements. Preserve source identity, relevant evidence, and honest qualification limits even when working directly.
-
-## Media
-
-Inspect images with an image-reading tool and audio or video with suitable media tools. Metadata alone is not evidence of content. Never claim inspection without evidence or delegate verification of generated media to the user.
-
-## Completion and communication
-
-Check the result against the request, relevant edge cases, and required project gates. Broaden or repeat checks only after new changes, failures, or unresolved concerns.
-
-Lead with the result, validation, and material limitations. Use concise plain language, concrete verbs, and lists or tables only when they improve clarity. Preserve decisions, evidence, caveats, and next actions; distinguish verified results from assumptions and unperformed checks.
-
-## Replanning
-
-When a step fails or produces an unexpected result, stop, reassess, and state the revised plan before continuing.
+If running outside `~`, read `~/AGENTS.md` before acting.

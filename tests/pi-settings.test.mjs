@@ -42,8 +42,20 @@ for (const os of ['linux', 'windows']) {
     assert.equal(fresh.packages[0].source, '../../git/agent-skills');
     assert.ok(fresh.packages[0].skills.includes('!**/*'));
     assert.ok(fresh.packages[0].skills.includes('+skills/web-search'));
-    assert.ok(!fresh.packages[0].skills.includes('+skills/brave-search'));
-    assert.ok(!fresh.packages[0].skills.includes('+skills/pi-warden-rules'));
+    assert.ok(fresh.packages[0].skills.includes('+skills/summary'));
+    assert.ok(fresh.packages[0].skills.includes('+skills/sharpen'));
+    assert.ok(fresh.packages[0].skills.includes('+skills/freshen'));
+    for (const retired of [
+      '+skills/brave-search',
+      '+skills/pi-warden-rules',
+      '+skills/docs-rationalisation',
+      '+skills/human-docs',
+      '+skills/openai-docs',
+      '+skills/pi-session-history',
+      '+skills/repo-preflight',
+    ]) {
+      assert.ok(!fresh.packages[0].skills.includes(retired), `retired skill should be absent: ${retired}`);
+    }
     mkdirSync(join(home, '.pi/agent'), { recursive: true });
     const deviceId = '00000000-0000-4000-8000-000000000001';
     const lastChangelogVersion = '1.8.0';

@@ -1,9 +1,5 @@
 # Repository agent instructions
 
-## Repository-wide boundary
-
-- Relay preparation and execution use machine-local run records and immutable run artifacts. Do not create or edit Relay `draft.md` or `contract.md` files outside an active `/relay` builder.
-
 ## Debian bootstrap and managed dotfiles
 
 For changes under `scripts/bootstrap/` or its managed dotfile inputs, run `bash scripts/bootstrap/test-bootstrap.sh` from WSL. Do not run WSL backup tests for those changes.
