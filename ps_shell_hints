@@ -17,3 +17,4 @@ cd $env:TEMP
 sudo pwsh.exe -NoLogo -NoProfile -Command "Set-NetFirewallRule -DisplayGroup 'File and Printer Sharing' -Enabled True -Profile Private"
 sudo pwsh.exe -NoLogo -NoProfile -Command "Set-NetFirewallRule -DisplayGroup 'File and Printer Sharing' -Enabled False -Profile Private"
 # Network Discovery can stay off if connecting directly, e.g. smb://black/AppleShare
+c1 / c1 -n # flatten clipboard to 1 line (-n: no-space join)

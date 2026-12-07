@@ -16,10 +16,14 @@ prn
 ./bash_shell_hints
 .local/bin/pi-session-history
 .local/bin/psh
+.local/bin/clip1
+.local/bin/c1
 {{ end }}
 {{ if ne .chezmoi.os "windows" }}
 .local/bin/pi-session-history.ps1
 .local/bin/psh.ps1
+.local/bin/clip1.ps1
+.local/bin/c1.ps1
 {{ end }}
 
 # Repository-only programs and documentation (not rendered home state)

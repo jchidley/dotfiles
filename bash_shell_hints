@@ -17,3 +17,4 @@ gpgconf --kill gpg-agent         # lock GPG cache immediately
 
 # WSL / Windows
 wslpath "C:\Users\jackc\Downloads"  # Windows path -> WSL path
+c1 / c1 -n                       # flatten clipboard to 1 line (-n: no-space join)

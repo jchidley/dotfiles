@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: clip1 [OPTIONS] [TEXT...]
+
+Flatten multi-line text (clipboard by default, or piped stdin / arguments)
+into a single line, print it, and update the clipboard.
+
+Options:
+  -n, --no-space    Join broken lines with no space (for hard-wrapped URLs/paths)
+  -c, --clipboard   Force reading from the clipboard even when stdin is not a TTY
+      --no-copy     Print the cleaned line without updating the clipboard
+  -h, --help        Show this help message
+EOF
+}
+
+die() {
+  printf 'clip1: %s\n' "$1" >&2
+  exit 1
+}
+
+join_mode="space"
+force_clipboard=0
+write_clipboard=1
+
+while (($# > 0)); do
+  case "$1" in
+    -n|--no-space)
+      join_mode="none"
+      shift
+      ;;
+    -c|--clipboard)
+      force_clipboard=1
+      shift
+      ;;
+    --no-copy)
+      write_clipboard=0
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      die "unknown option: $1 (see --help)"
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+read_clipboard() {
+  local win_clip="$HOME/git/agent-skills/skills/windows-env/win-clipboard"
+  if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} ]]; then
+    if [[ -x $win_clip ]]; then
+      "$win_clip" get
+      return
+    fi
+    if command -v pwsh.exe >/dev/null 2>&1; then
+      # shellcheck disable=SC2016
+      pwsh.exe -NoLogo -NoProfile -NonInteractive -Command '
+        for ($i = 0; $i -lt 10; $i++) {
+          try {
+            $v = Get-Clipboard -Raw -ErrorAction Stop
+            if ($null -ne $v) { [Console]::Out.Write([string]$v) }
+            exit 0
+          } catch {
+            if ($i -eq 9) { throw }
+            Start-Sleep -Milliseconds 100
+          }
+        }
+      ' | tr -d '\r'
+      return
+    fi
+    die "no WSL clipboard reader found (expected win-clipboard or pwsh.exe)"
+  fi
+
+  if [[ -n ${WAYLAND_DISPLAY:-} ]] && command -v wl-paste >/dev/null 2>&1; then
+    wl-paste --no-newline
+  elif command -v xclip >/dev/null 2>&1; then
+    xclip -selection clipboard -o
+  elif command -v xsel >/dev/null 2>&1; then
+    xsel --clipboard --output
+  elif command -v pbpaste >/dev/null 2>&1; then
+    pbpaste
+  else
+    die "no supported clipboard reader found (expected wl-paste, xclip, xsel, or pbpaste)"
+  fi
+}
+
+write_to_clipboard() {
+  local win_clip="$HOME/git/agent-skills/skills/windows-env/win-clipboard"
+  if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} ]]; then
+    if [[ -x $win_clip ]]; then
+      printf '%s' "$1" | "$win_clip" set
+      return
+    fi
+    if command -v pwsh.exe >/dev/null 2>&1; then
+      # shellcheck disable=SC2016
+      printf '%s' "$1" | pwsh.exe -NoLogo -NoProfile -NonInteractive -Command '
+        $text = [Console]::In.ReadToEnd()
+        for ($i = 0; $i -lt 10; $i++) {
+          try {
+            Set-Clipboard -Value $text -ErrorAction Stop
+            exit 0
+          } catch {
+            if ($i -eq 9) { throw }
+            Start-Sleep -Milliseconds 100
+          }
+        }
+      '
+      return
+    fi
+    if command -v clip.exe >/dev/null 2>&1; then
+      printf '%s' "$1" | clip.exe
+      return
+    fi
+    die "no WSL clipboard writer found (expected win-clipboard, pwsh.exe, or clip.exe)"
+  fi
+
+  if [[ -n ${WAYLAND_DISPLAY:-} ]] && command -v wl-copy >/dev/null 2>&1; then
+    printf '%s' "$1" | wl-copy
+  elif command -v xclip >/dev/null 2>&1; then
+    printf '%s' "$1" | xclip -selection clipboard -i
+  elif command -v xsel >/dev/null 2>&1; then
+    printf '%s' "$1" | xsel --clipboard --input
+  elif command -v pbcopy >/dev/null 2>&1; then
+    printf '%s' "$1" | pbcopy
+  else
+    die "no supported clipboard writer found (expected wl-copy, xclip, xsel, or pbcopy)"
+  fi
+}
+
+flatten_text() {
+  local mode="$1"
+  awk -v mode="$mode" '
+    BEGIN {
+      sep = (mode == "none") ? "" : " "
+      count = 0
+    }
+    {
+      sub(/\r$/, "")
+      sub(/^[ \t]+/, "")
+      sub(/[ \t]+$/, "")
+      if ($0 == "") next
+      lines[++count] = $0
+    }
+    END {
+      out = ""
+      for (i = 1; i <= count; i++) {
+        line = lines[i]
+        if (i < count) {
+          sub(/[ \t]+[\\`]$/, "", line)
+        }
+        if (line == "") continue
+        out = (out == "") ? line : out sep line
+      }
+      printf "%s", out
+    }
+  '
+}
+
+raw=""
+if ((force_clipboard == 1)); then
+  if (($# > 0)); then
+    die "--clipboard cannot be combined with positional text"
+  fi
+  raw=$(read_clipboard)
+elif (($# > 0)); then
+  IFS=' ' raw="$*"
+elif [[ ! -t 0 ]]; then
+  raw=$(cat)
+else
+  raw=$(read_clipboard)
+fi
+
+cleaned=$(printf '%s' "$raw" | flatten_text "$join_mode")
+[[ -n $cleaned ]] || die "input is empty"
+
+if ((write_clipboard == 1)); then
+  write_to_clipboard "$cleaned"
+fi
+
+printf '%s\n' "$cleaned"
