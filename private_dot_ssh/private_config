@@ -1,17 +1,60 @@
 # Optional machine-local host definitions (unmanaged by chezmoi).
 Include ~/.ssh/local.conf
 
-# Debian NUC: use the router's LAN DNS. Wi-Fi is the default.
-Host wykh32j-deb wykh32j-deb-wifi wykh32j-deb.local wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home
+# NUC wykh32j: router LAN DNS (10.0.0.1) returns both Wi-Fi (.124) and
+# Ethernet (.104) for the default and OS-specific names; -wifi and -eth
+# variants pin to a single interface.
+Host wykh32j wykh32j.chidley.home
+  HostName wykh32j.chidley.home
+  HostKeyAlias wykh32j.chidley.home
+
+Host wykh32j-wifi wykh32j-wifi.chidley.home
+  HostName wykh32j-wifi.chidley.home
+  HostKeyAlias wykh32j.chidley.home
+
+Host wykh32j-eth wykh32j-eth.chidley.home
+  HostName wykh32j-eth.chidley.home
+  HostKeyAlias wykh32j.chidley.home
+
+# OS-specific aliases fail closed unless the named OS presents its own key.
+Host wykh32j-deb wykh32j-deb.chidley.home wykh32j-deb.local
   HostName wykh32j-deb.chidley.home
+  HostKeyAlias wykh32j-deb.chidley.home
+
+Host wykh32j-deb-wifi wykh32j-deb-wifi.chidley.home
+  HostName wykh32j-deb-wifi.chidley.home
+  HostKeyAlias wykh32j-deb.chidley.home
 
 Host wykh32j-deb-eth wykh32j-deb-eth.chidley.home
   HostName wykh32j-deb-eth.chidley.home
-
-# Both interfaces must present the same independently verified Debian host key.
-Host wykh32j-deb wykh32j-deb-wifi wykh32j-deb.local wykh32j-deb.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j wykh32j.chidley.home wykh32j-deb-eth wykh32j-deb-eth.chidley.home
-  User jack
   HostKeyAlias wykh32j-deb.chidley.home
+
+Host wykh32j-win wykh32j-win.chidley.home
+  HostName wykh32j-win.chidley.home
+  HostKeyAlias wykh32j-win.chidley.home
+
+Host wykh32j-win-wifi wykh32j-win-wifi.chidley.home
+  HostName wykh32j-win-wifi.chidley.home
+  HostKeyAlias wykh32j-win.chidley.home
+
+Host wykh32j-win-eth wykh32j-win-eth.chidley.home
+  HostName wykh32j-win-eth.chidley.home
+  HostKeyAlias wykh32j-win.chidley.home
+
+Host wykh32j-alp wykh32j-alp.chidley.home
+  HostName wykh32j-alp.chidley.home
+  HostKeyAlias wykh32j-alp.chidley.home
+
+Host wykh32j-alp-wifi wykh32j-alp-wifi.chidley.home
+  HostName wykh32j-alp-wifi.chidley.home
+  HostKeyAlias wykh32j-alp.chidley.home
+
+Host wykh32j-alp-eth wykh32j-alp-eth.chidley.home
+  HostName wykh32j-alp-eth.chidley.home
+  HostKeyAlias wykh32j-alp.chidley.home
+
+Host wykh32j wykh32j.chidley.home wykh32j-wifi wykh32j-wifi.chidley.home wykh32j-eth wykh32j-eth.chidley.home wykh32j-deb wykh32j-deb.chidley.home wykh32j-deb.local wykh32j-deb-wifi wykh32j-deb-wifi.chidley.home wykh32j-deb-eth wykh32j-deb-eth.chidley.home wykh32j-win wykh32j-win.chidley.home wykh32j-win-wifi wykh32j-win-wifi.chidley.home wykh32j-win-eth wykh32j-win-eth.chidley.home wykh32j-alp wykh32j-alp.chidley.home wykh32j-alp-wifi wykh32j-alp-wifi.chidley.home wykh32j-alp-eth wykh32j-alp-eth.chidley.home
+  User jack
   UserKnownHostsFile ~/.ssh/nuc-known_hosts
   StrictHostKeyChecking yes
   CheckHostIP no
@@ -19,44 +62,11 @@ Host wykh32j-deb wykh32j-deb-wifi wykh32j-deb.local wykh32j-deb.chidley.home wyk
   VerifyHostKeyDNS no
   IdentityFile ~/.ssh/id_ed25519
   IdentitiesOnly yes
-  ConnectTimeout 10
+  ConnectTimeout 3
+  IPQoS none
 
-Include ~/.ssh/nuc-names.conf
 Host *
-
-# Verified NUC Windows local SSH administrator
-Host nuc-windows 7006gq-win
-    HostName 10.0.1.104
-    User jack
-    HostKeyAlias nuc-windows
-    StrictHostKeyChecking yes
-    CheckHostIP no
-    UpdateHostKeys no
-    IdentitiesOnly yes
-    IdentityFile ~/.ssh/id_ed25519
-
-# NUC dual-boot profiles. Host trust is OS-specific, independent of DHCP IP.
-Host nuc-debian 7006gq-debian
-  HostName 10.0.1.124
-  User jack
-  HostKeyAlias nuc-debian
-  StrictHostKeyChecking yes
-  CheckHostIP no
-  UpdateHostKeys no
-  IdentityFile ~/.ssh/id_ed25519
-  IdentitiesOnly yes
-  ConnectTimeout 8
-
-Host nuc-arch 7006gq-arch
-  HostName 10.0.1.125
-  User jack
-  HostKeyAlias nuc-arch
-  StrictHostKeyChecking yes
-  CheckHostIP no
-  UpdateHostKeys no
-  IdentityFile ~/.ssh/id_ed25519
-  IdentitiesOnly yes
-  ConnectTimeout 8
+Include ~/.ssh/nuc-names.conf
 
 Host *
   # Match the 20h GPG/ak credential-cache policy.
