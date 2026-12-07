@@ -1,0 +1,18 @@
+{{- /* Preserve machine-local Codex trust/UI/hook state while managing portable defaults. */ -}}
+{{- $live := dict -}}
+{{- $configPath := joinPath .chezmoi.homeDir ".codex" "config.toml" -}}
+{{- if stat $configPath -}}
+{{- $live = include $configPath | fromToml -}}
+{{- end -}}
+{{- $features := dict "hooks" true -}}
+{{- if hasKey $live "features" -}}
+{{- $features = merge (dict "hooks" true) $live.features -}}
+{{- $_ := set $features "hooks" true -}}
+{{- end -}}
+{{- $out := dict "model" "gpt-6.2-sol" "model_reasoning_effort" "medium" "features" $features -}}
+{{- range $key := list "projects" "tui" "hooks" -}}
+{{- if hasKey $live $key -}}
+{{- $_ := set $out $key (index $live $key) -}}
+{{- end -}}
+{{- end -}}
+{{ $out | toToml -}}

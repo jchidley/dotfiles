@@ -18,7 +18,7 @@ Windows is the primary security boundary. Run agents in WSL by default; choose s
 
 Use the destination OS's native shell: Bash inside Linux or WSL, and PowerShell for Windows-native automation. On the machine where Pi runs directly (including its local Windows/WSL boundary), require PowerShell 7 (`pwsh.exe`); never use Windows PowerShell 5.1 or Git Bash as a local fallback. This PowerShell 7 requirement does not apply to remote machines: use the remote machine's available PowerShell version, including Windows PowerShell 5.1, with compatible commands. Do not require a remote PowerShell upgrade solely to satisfy the local policy.
 
-At Windows, MSYS, WSL, PowerShell, SSH, or unclear path boundaries, read `~/.pi/agent/lib/environment-support.md` and use the reviewed machine helpers it identifies. This is essential supporting machinery, not entry into an optional workflow. Ordinary same-shell commands need no environment probe. Use the managed launcher for consented long-running Windows-to-WSL Node jobs.
+At Windows, MSYS, WSL, PowerShell, SSH, or unclear path boundaries, use the reviewed machine helpers under `~/git/agent-skills/skills/windows-env/` (`ps-exec --stdin` from Bash to PowerShell 7, `Invoke-WslExec.ps1` from PowerShell 7 to WSL, `Start-WslJob.ps1` for consented long-running Windows-to-WSL Node jobs, plus `wsl-exec`/`ssh-exec`/`convert-path`). Ordinary same-shell commands need no environment probe.
 
 Name script runtimes in agent-facing commands: `node <script>`, `bash <script>`, `uv run`/`uvx`, or a native PowerShell `.ps1` entrypoint (PowerShell 7 locally; the available version remotely). Never invoke an extensionless script directly from PowerShell.
 
@@ -33,7 +33,7 @@ AK supplies approved secrets during the time-limited WSL unlock window. Unlock e
 
 Approved low-risk secrets live in the GPG-encrypted vault for the WSL distro named by `~/.config/ak/vault.conf`. Never guess another distro, fall back to Windows Credential Manager, automate Bitwarden, print retrieved values, or store them in plaintext.
 
-Prefer the consuming workflow's managed launcher. When manual retrieval is necessary, read `~/.pi/agent/lib/environment-support.md` and capture the approved helper inside the consuming command: Bash uses `bash ~/git/agent-skills/skills/windows-env/ak-get <SERVICE>`; PowerShell 7 uses `Get-AkSecret.ps1 -Service <SERVICE>`. Import only the reviewed `~/.envrc` allowlist.
+Prefer the consuming workflow's managed launcher. When manual retrieval is necessary, capture the approved helper inside the consuming command: Bash uses `bash ~/git/agent-skills/skills/windows-env/ak-get <SERVICE>`; PowerShell 7 uses `Get-AkSecret.ps1 -Service <SERVICE>`. Import only the reviewed `~/.envrc` allowlist.
 
 ## Windows tools and recovery
 

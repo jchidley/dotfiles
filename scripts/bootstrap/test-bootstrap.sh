@@ -60,9 +60,9 @@ first=$(run_clean_home 2>&1)
 second=$(run_clean_home 2>&1)
 for output in "$first" "$second"; do
   grep -q 'install chezmoi 2.69.4' <<<"$output"
-  grep -q 'install fnm 1.38.1 and Node v22.19.0' <<<"$output"
-  grep -q 'install Pi 0.85.0' <<<"$output"
-  grep -q 'install Herdr 0.9.0' <<<"$output"
+  grep -q 'install fnm 1.38.1 and Node v24.21.0' <<<"$output"
+  grep -q 'install Pi 1.8.0' <<<"$output"
+  grep -q 'install Herdr 0.9.5' <<<"$output"
   grep -q 'install uv 0.8.18' <<<"$output"
   grep -q 'configure native Cargo mold default' <<<"$output"
   grep -q 'ln -sfn /usr/bin/fdfind .*\.local/bin/fd' <<<"$output"

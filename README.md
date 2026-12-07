@@ -61,7 +61,7 @@ DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
   - **Shell & tools**: `~/.bashrc`, `~/.bashrc_debian`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, plus Windows PowerShell 7 profiles under `Documents/PowerShell/`.
   - **Editor & Git**: Helix (`~/.config/helix/`, Windows `AppData/Roaming/helix/`) and Git (`~/.gitconfig`, `~/.config/git/attributes`).
   - **SSH & credentials**: `~/.ssh/config`, `~/.gnupg/gpg-agent.conf`, `~/.config/ak/vault.conf`, and WSL credential-login helpers under `~/.local/lib/`.
-  - **Agents & Herdr**: `~/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `psh`/`pi-session-history`, `web-search`, `winapp`).
+  - **Agents & Herdr**: `~/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `psh`/`pi-session-history`, `web-search`, `winapp`).
 - **Intentionally unmanaged (per-client setup)**:
   - Secrets, GPG private keys, and agent auth files (`~/.ssh/id_ed25519`, `~/.pi/agent/auth.json`, `~/.codex/auth.json`, `~/.gemini/antigravity-cli/antigravity-oauth-token`).
   - Verified host trust (`~/.ssh/nuc-known_hosts`) and optional host overrides (`~/.ssh/local.conf`, `~/.ssh/nuc-names.conf`).
