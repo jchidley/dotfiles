@@ -19,35 +19,19 @@ fi
 # Enable TypeSafe in Pi by default.
 export PI_TYPESAFE_ENABLED=1
 
-# bat theme
-export BAT_THEME="gruvbox-dark"
-
-# Resolve helpers from the platform's source checkout. Pi discovers the same
-# resources through its package manifest; no duplicate skill link is required.
-_windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
-[[ -f "$_windows_env_dir/SKILL.md" ]] || _windows_env_dir=""
-
 # WSL2: use win-open as BROWSER so OAuth callbacks work (xdg-open doesn't).
-if [[ -x "$_windows_env_dir/win-open" ]]; then
+_windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
+if [[ -f "$_windows_env_dir/SKILL.md" && -x "$_windows_env_dir/win-open" ]]; then
   export BROWSER="$_windows_env_dir/win-open"
 fi
+unset _windows_env_dir
 
 [ -t 1 ] && [ -f "$HOME/bash_shell_hints" ] && cat "$HOME/bash_shell_hints"
-# echo zoxide path cd'd to 
+
+# Echo zoxide path cd'd to
 export _ZO_ECHO=1
 
-path_prepend "$HOME/bin"
 path_prepend "$HOME/.local/bin"
-case ":$PATH:" in
-  *":$HOME/.local/share/mise/shims:"*) ;;
-  *) export PATH="$HOME/.local/share/mise/shims${PATH:+:$PATH}" ;;
-esac
-path_prepend "$HOME/.amp/bin"
-path_prepend "/usr/local/go/bin"
-# windows-env helpers are loaded by skill or called through explicit aliases;
-# do not expose generic helper names globally merely for Pi discovery.
-# see https://github.com/neovim/neovim/blob/master/INSTALL.md#install-from-package
-path_append "/opt/nvim-linux-x86_64/bin"
 
 # API Keys Manager (ak) is installed in ~/.local/bin. Do not source its legacy
 # bulk-loading functions or place decrypted secrets in shell startup state.
@@ -67,13 +51,6 @@ if [[ -n ${WSL_DISTRO_NAME:-} && -r "$HOME/.local/lib/credential-agent.sh" &&
     fi
   fi
 fi
-
-# Pico SDK paths - only export if directories exist
-[ -d "$HOME/pico/pico-sdk" ] && export PICO_SDK_PATH="$HOME/pico/pico-sdk"
-[ -d "$HOME/pico/pico-examples" ] && export PICO_EXAMPLES_PATH="$HOME/pico/pico-examples"
-[ -d "$HOME/pico/pico-extras" ] && export PICO_EXTRAS_PATH="$HOME/pico/pico-extras"
-[ -d "$HOME/pico/pico-playground" ] && export PICO_PLAYGROUND_PATH="$HOME/pico/pico-playground"
-
 
 # https://github.com/ajeetdsouza/zoxide?tab=readme-ov-file#configuration
 [ -t 1 ] && command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
@@ -119,132 +96,9 @@ else
   fi
 fi
 
-
-# API Keys - GPG-based management (see the platform's ~/git/ak checkout)
-#
-# Quick usage:
-#   ak list              # Show service metadata without decrypting values
-#   ak get <service>     # Explicitly decrypt one required service
-#   ak set <service>     # Store a secret (prompts for value)
-#   export OPENROUTER_API_KEY="$(ak get openrouter)"   # One-off shell export
-#
-# Never run `ak export` from shell startup or direnv. Services marked
-# `export: false`, including ssh-key, cannot be exported at all.
-# GPG agent caches the passphrase (~20h TTL, see ~/.gnupg/gpg-agent.conf).
-# Lock immediately: gpgconf --kill gpg-agent
-
-# SSH is loaded by credential_login above, using the remaining login window.
-# Opening additional shells must not refresh the SSH expiry.
-
-# Aliases
-alias clauded='claude --dangerously-skip-permissions'
-alias codexd='codex -s danger-full-access'
-
-# Programmatic Windows clipboard helpers. Pi's interactive paste/copy is native;
-# these aliases are for shell automation and implicit screenshot requests.
-if [[ -x "$_windows_env_dir/win-clipboard" ]]; then
-  alias clipcopy="$_windows_env_dir/win-clipboard set"
-  alias clippaste="$_windows_env_dir/win-clipboard get"
-  alias snip="$_windows_env_dir/win-clipboard snip"
-  alias shot="$_windows_env_dir/win-clipboard shot"
-  alias screenshot="$_windows_env_dir/win-clipboard screenshot"
-fi
-unset _windows_env_dir
-
-# Add npm global bin to PATH if it exists
-path_prepend "$HOME/.npm-global/bin"
-
-# tmux session launcher - each session gets its own socket (all peers at host level)
-# See ~/tools/pi-automation-patterns/TMUX_CONVENTIONS.md
-t() {
-    local id="$(date +%s%N | sha256sum | head -c 6)"
-    local socket_dir="${TMPDIR:-/tmp}/tmux-sockets"
-    mkdir -p "$socket_dir"
-    local socket="$socket_dir/$id.sock"
-    
-    # TMUX= ensures host-level creation (never nested)
-    TMUX= tmux -S "$socket" new-session -s "$id"
-    
-    echo "Session: $id"
-    echo "Socket: $socket"
-}
-
-tclean() {
-    local socket_dir="${TMPDIR:-/tmp}/tmux-sockets"
-    for sock in "$socket_dir"/*.sock; do
-        [[ -S "$sock" ]] || continue
-        local session=$(basename "$sock" .sock)
-        local attached=$(tmux -S "$sock" list-sessions -F '#{session_attached}' 2>/dev/null)
-        if [[ "$attached" != "1" ]]; then
-            tmux -S "$sock" kill-server 2>/dev/null || true
-            rm -f "$sock"
-            echo "Removed: $session"
-        fi
-    done
-}
-
-# Claude Code (Podman) helpers
-export CLAUDE_PODMAN_IMAGE="${CLAUDE_PODMAN_IMAGE:-claude-code:latest}"
-export CLAUDE_PODMAN_VOLUME="${CLAUDE_PODMAN_VOLUME:-claude_cli_data}"
-
-_claude_podman_base() {
-  local claude_args
-  claude_args=$(printf '%q ' "$@")
-  podman run --rm -it \
-    --userns=keep-id \
-    --user "$(id -u)":"$(id -g)" \
-    -e HOME=/home/node \
-    -v "${CLAUDE_PODMAN_VOLUME}:/home/node" \
-    "$CLAUDE_PODMAN_IMAGE" \
-    bash -lc "claude ${claude_args}"
-}
-
-claude_here() {
-  local claude_args
-  claude_args=$(printf '%q ' "$@")
-  podman run --rm -it \
-    --userns=keep-id \
-    --user "$(id -u)":"$(id -g)" \
-    -e HOME=/home/node \
-    -v "${CLAUDE_PODMAN_VOLUME}:/home/node" \
-    -v "$(pwd)":/home/node/project:rw \
-    -w /home/node/project \
-    "$CLAUDE_PODMAN_IMAGE" \
-    bash -lc "claude ${claude_args}"
-}
-alias claude-here=claude_here
-
-claude_dir() {
-  local target_dir="."
-  if [[ $# -gt 0 && "$1" != -* ]]; then
-    target_dir="$1"
-    shift
-  fi
-  local claude_args
-  claude_args=$(printf '%q ' "$@")
-  local resolved
-  resolved=$(realpath "$target_dir")
-  podman run --rm -it \
-    --userns=keep-id \
-    --user "$(id -u)":"$(id -g)" \
-    -e HOME=/home/node \
-    -v "${CLAUDE_PODMAN_VOLUME}:/home/node" \
-    -v "${resolved}:/home/node/project:rw" \
-    -w /home/node/project \
-    "$CLAUDE_PODMAN_IMAGE" \
-    bash -lc "claude ${claude_args}"
-}
-alias claude-dir=claude_dir
-
-claude_ask() {
-  _claude_podman_base "$@"
-}
-alias claude-ask=claude_ask
-
-
-# Connect IQ SDK
-export CONNECTIQ_SDK_HOME="$HOME/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-8.1.1-2025-03-27-66dae750f"
-path_prepend "$CONNECTIQ_SDK_HOME/bin"
+# Optional agent CLI shortcuts (only when installed)
+command -v claude >/dev/null 2>&1 && alias clauded='claude --dangerously-skip-permissions'
+command -v codex >/dev/null 2>&1 && alias codexd='codex -s danger-full-access'
 
 # fnm (resolve path relative to current user)
 if [ -n "$XDG_DATA_HOME" ] && [ -x "$XDG_DATA_HOME/fnm/fnm" ]; then
@@ -270,9 +124,6 @@ export PATH="$HOME/.local/bin:$PATH"
 # uv shell completions
 [ -t 1 ] && command -v uv >/dev/null 2>&1 && eval "$(uv generate-shell-completion bash)"
 [ -t 1 ] && command -v uvx >/dev/null 2>&1 && eval "$(uvx --generate-shell-completion bash)"
-
-# starship prompt (must be last - overrides PS1)
-[ -t 1 ] && command -v starship &>/dev/null && eval "$(starship init bash)"
 
 # Start top-level home shells in the scratch directory, but preserve a working
 # directory deliberately selected by tools such as `chezmoi cd`, tmux, or SSH.

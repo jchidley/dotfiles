@@ -1,0 +1,8 @@
+# Runtime databases and scratch files if agents are invoked from this repo
+.opencode/
+.opencode.json
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store

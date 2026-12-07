@@ -12,7 +12,6 @@ aux
 prn
 {{ end }}
 {{ if ne .chezmoi.os "linux" }}
-./.bashrc_debian
 .config/helix
 ./bash_shell_hints
 .local/bin/pi-session-history
@@ -38,6 +37,10 @@ sessions/
 ./LICENSE
 ./NOTICE
 
+# OpenCode runtime data (if run from this directory)
+.opencode/
+.opencode.json
+
 # Claude Code runtime data (when running from this directory)
 # Allow managing .claude config but ignore runtime data
 .claude/todos/
@@ -57,6 +60,3 @@ sessions/
 # Git repository files
 .git/
 .gitignore
-
-# McFly encrypted backups (handled by scripts)
-mcfly_backups/
