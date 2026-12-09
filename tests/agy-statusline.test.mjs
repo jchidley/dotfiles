@@ -157,7 +157,7 @@ test('formatStatusLine renders Gemini 5h/7d quota buckets and reset countdowns c
       'gemini-7d': { remaining_fraction: 0.64, reset_in_seconds: 176400 },
     },
   }, { color: false });
-  assert.equal(line, 'Gemini 4 Neon (High) | ctx 18% | 5h 82% (1h30m) | 7d 64% (2d1h) | thinking');
+  assert.equal(line, 'Gemini 4 Neon (High) | ctx 18% | 5h 82% (1h30m) | 7d 64% (2d1h, 7%/d vs 31%/d) | thinking');
 });
 
 test('formatStatusLine selects model-family buckets when multiple providers are present', () => {
@@ -172,7 +172,7 @@ test('formatStatusLine selects model-family buckets when multiple providers are 
       'claude-7d': { remaining_fraction: 0.25, reset_in_seconds: 259200 },
     },
   }, { color: false });
-  assert.equal(line, 'Claude Sonnet 4.6 | ctx 42% | 5h 50% (30m) | 7d 25% (3d0h) | running');
+  assert.equal(line, 'Claude Sonnet 4.6 | ctx 42% | 5h 50% (30m) | 7d 25% (3d0h, 19%/d vs 8%/d) | running');
 });
 
 test('formatStatusLine supports rate_limits schema with used_percentage and resets_at', () => {
@@ -185,7 +185,7 @@ test('formatStatusLine supports rate_limits schema with used_percentage and rese
       seven_day: { used_percentage: 70, resets_at: new Date(nowMs + 90000 * 1000).toISOString() },
     },
   }, { nowMs, color: false });
-  assert.equal(line, 'Gemini 4 Flash | ctx 5% | 5h 80% (1h15m) | 7d 30% (1d1h) | idle');
+  assert.equal(line, 'Gemini 4 Flash | ctx 5% | 5h 80% (1h15m) | 7d 30% (1d1h, 12%/d vs 29%/d) | idle');
 });
 
 test('formatStatusLine applies ANSI color thresholds when enabled and suppresses resets when narrow', () => {
@@ -211,6 +211,33 @@ test('formatStatusLine applies ANSI color thresholds when enabled and suppresses
     },
   }, { color: false });
   assert.equal(narrow, 'Gemini | ctx 92% | 5h 25% | 7d 8% | idle');
+});
+
+test('formatStatusLine formats weekly pace cleanly and omits pace near period boundaries', () => {
+  const line = formatStatusLine({
+    model: { display_name: 'Orchestrator (Neon)' },
+    context_window: { used_percentage: 34 },
+    agent_state: 'idle',
+    quota: {
+      'gemini-5h': { remaining_fraction: 0.49, reset_in_seconds: 10740 },
+      'gemini-7d': { remaining_fraction: 0.7781, reset_in_seconds: 6 * 86400 + 4 * 3600 },
+    },
+  }, { color: false });
+  assert.equal(line, 'Orchestrator (Neon) | ctx 34% | 5h 49% (2h59m) | 7d 78% (6d4h, 27%/d vs 13%/d) | idle');
+
+  // Very early in the week (<3h elapsed) omits pace.
+  const early = formatStatusLine({
+    model: { display_name: 'Gemini' },
+    quota: { 'gemini-7d': { remaining_fraction: 0.99, reset_in_seconds: 7 * 86400 - 3600 } },
+  }, { color: false });
+  assert.equal(early, 'Gemini | ctx -- | 5h -- | 7d 99% (6d23h) | idle');
+
+  // Very near reset (<6h remaining) omits pace.
+  const nearReset = formatStatusLine({
+    model: { display_name: 'Gemini' },
+    quota: { 'gemini-7d': { remaining_fraction: 0.1, reset_in_seconds: 3 * 3600 } },
+  }, { color: false });
+  assert.equal(nearReset, 'Gemini | ctx -- | 5h -- | 7d 10% (3h0m) | idle');
 });
 
 test('CLI execution respects NO_COLOR and exits 0 on empty or malformed stdin', () => {

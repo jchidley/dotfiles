@@ -7,37 +7,39 @@ const DIM = '\x1b[2m';
 const YELLOW = '\x1b[33m';
 const RED = '\x1b[31m';
 
-const clampPct = (n) => Math.max(0, Math.min(100, Math.round(n)));
+const clampRawPct = (n) => Math.max(0, Math.min(100, n));
+const clampPct = (n) => Math.round(clampRawPct(n));
+const WEEK_SECS = 7 * 86400;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function remainingPct(bucket) {
+function rawRemainingPct(bucket) {
   if (!isPlainObject(bucket)) return null;
   if (typeof bucket.remaining_fraction === 'number' && Number.isFinite(bucket.remaining_fraction)) {
-    return clampPct(bucket.remaining_fraction * 100);
+    return clampRawPct(bucket.remaining_fraction * 100);
   }
   if (typeof bucket.remaining_percentage === 'number' && Number.isFinite(bucket.remaining_percentage)) {
-    return clampPct(bucket.remaining_percentage);
+    return clampRawPct(bucket.remaining_percentage);
   }
   if (typeof bucket.remaining_percent === 'number' && Number.isFinite(bucket.remaining_percent)) {
-    return clampPct(bucket.remaining_percent);
+    return clampRawPct(bucket.remaining_percent);
   }
   if (typeof bucket.used_percentage === 'number' && Number.isFinite(bucket.used_percentage)) {
-    return clampPct(100 - bucket.used_percentage);
+    return clampRawPct(100 - bucket.used_percentage);
   }
   if (typeof bucket.used_percent === 'number' && Number.isFinite(bucket.used_percent)) {
-    return clampPct(100 - bucket.used_percent);
+    return clampRawPct(100 - bucket.used_percent);
   }
   if (typeof bucket.used_fraction === 'number' && Number.isFinite(bucket.used_fraction)) {
-    return clampPct((1 - bucket.used_fraction) * 100);
+    return clampRawPct((1 - bucket.used_fraction) * 100);
   }
   return null;
 }
 
-function formatReset(bucket, nowMs) {
-  if (!isPlainObject(bucket)) return '';
+function resetSeconds(bucket, nowMs) {
+  if (!isPlainObject(bucket)) return null;
   let secs = null;
   const resetIn = bucket.reset_in_seconds ?? bucket.resetInSeconds;
   const resetTime = bucket.reset_time ?? bucket.resetTime;
@@ -56,14 +58,26 @@ function formatReset(bucket, nowMs) {
     if (Number.isFinite(ms)) secs = ms / 1000;
   }
 
-  if (secs == null) return '';
-  secs = Math.max(0, Math.floor(secs));
+  return secs == null ? null : Math.max(0, Math.floor(secs));
+}
+
+function formatDuration(secs) {
   const d = Math.floor(secs / 86400);
   const h = Math.floor((secs % 86400) / 3600);
   const m = Math.floor((secs % 3600) / 60);
-  if (d > 0) return ` (${d}d${h}h)`;
-  if (h > 0) return ` (${h}h${m}m)`;
-  return ` (${m}m)`;
+  if (d > 0) return `${d}d${h}h`;
+  if (h > 0) return `${h}h${m}m`;
+  return `${m}m`;
+}
+
+function formatWeeklyPace(rawRemaining, secs) {
+  if (rawRemaining == null || secs == null || secs <= 0 || secs >= WEEK_SECS) return '';
+  const remainingDays = secs / 86400;
+  const elapsedDays = (WEEK_SECS - secs) / 86400;
+  if (elapsedDays < 0.125 || remainingDays < 0.25) return '';
+  const pace = Math.round((100 - rawRemaining) / elapsedDays);
+  const budget = Math.round(rawRemaining / remainingDays);
+  return `${pace}%/d vs ${budget}%/d`;
 }
 
 function pickBucket(payload, windowRe, modelHint) {
@@ -106,12 +120,21 @@ function colorize(text, level, enabled) {
   return `${code}${text}${RESET}`;
 }
 
-function formatQuota(label, bucket, { nowMs, color, showReset }) {
-  const pct = remainingPct(bucket);
-  if (pct == null) return `${label} --`;
+function formatQuota(label, bucket, { nowMs, color, showReset, showWeeklyPace = false }) {
+  const rawPct = rawRemainingPct(bucket);
+  if (rawPct == null) return `${label} --`;
+  const pct = Math.round(rawPct);
   const level = pct <= 10 ? 'red' : pct <= 30 ? 'yellow' : null;
   const pctText = colorize(`${pct}%`, level, color);
-  const resetText = showReset ? formatReset(bucket, nowMs) : '';
+  let resetText = '';
+  if (showReset) {
+    const secs = resetSeconds(bucket, nowMs);
+    if (secs != null) {
+      const dur = formatDuration(secs);
+      const paceText = showWeeklyPace ? formatWeeklyPace(rawPct, secs) : '';
+      resetText = paceText ? ` (${dur}, ${paceText})` : ` (${dur})`;
+    }
+  }
   return `${label} ${pctText}${resetText}`;
 }
 
@@ -141,7 +164,7 @@ export function formatStatusLine(data, { nowMs = Date.now(), color = !process.en
     model,
     ctxText,
     formatQuota('5h', b5h, { nowMs, color, showReset }),
-    formatQuota('7d', b7d, { nowMs, color, showReset }),
+    formatQuota('7d', b7d, { nowMs, color, showReset, showWeeklyPace: true }),
     state,
   ];
   return parts.join(sep);
