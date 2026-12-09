@@ -1,0 +1,28 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $original := get .chezmoi "stdin" -}}
+{{- $trimmed := trim $original -}}
+{{- $config := dict -}}
+{{- if ne $trimmed "" -}}
+  {{- $config = fromJson $original -}}
+{{- end -}}
+{{- if not (kindIs "map" $config) -}}
+  {{- fail "Antigravity CLI settings: expected a JSON object" -}}
+{{- end -}}
+{{- $desiredCommand := "PATH=\"$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin\" node \"$HOME/.local/bin/agy-statusline.mjs\"" -}}
+{{- if eq .chezmoi.os "windows" -}}
+  {{- $desiredCommand = "node \"%USERPROFILE%\\.local\\bin\\agy-statusline.mjs\"" -}}
+{{- end -}}
+{{- $existing := get $config "statusLine" -}}
+{{- if and (kindIs "map" $existing) (eq (get $existing "type") "command") (eq (get $existing "command") $desiredCommand) (eq (get $existing "enabled") true) -}}
+  {{- $original -}}
+{{- else -}}
+  {{- $nextStatusLine := dict -}}
+  {{- if kindIs "map" $existing -}}
+    {{- $nextStatusLine = merge $nextStatusLine $existing -}}
+  {{- end -}}
+  {{- $_ := set $nextStatusLine "type" "command" -}}
+  {{- $_ := set $nextStatusLine "command" $desiredCommand -}}
+  {{- $_ := set $nextStatusLine "enabled" true -}}
+  {{- $_ := set $config "statusLine" $nextStatusLine -}}
+  {{- toPrettyJson $config }}
+{{ end -}}
