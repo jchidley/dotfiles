@@ -1,0 +1,16 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Native Windows Herdr: work around Kitty image data leaking into the prompt (herdrdev/herdr#5657). */ -}}
+{{- $original := get .chezmoi "stdin" -}}
+{{- $config := fromToml $original -}}
+{{- if not (hasKey $config "terminal") -}}
+  {{- $_ := set $config "terminal" (dict) -}}
+{{- end -}}
+{{- if not (kindIs "map" $config.terminal) -}}
+  {{- fail "Herdr config: expected terminal to be a TOML table" -}}
+{{- end -}}
+{{- if deepEqual (get $config.terminal "kitty_graphics") false -}}
+  {{- $original -}}
+{{- else -}}
+  {{- $_ := set $config.terminal "kitty_graphics" false -}}
+  {{- toToml $config -}}
+{{- end -}}
