@@ -10,7 +10,7 @@
 {{- end -}}
 {{- $desiredCommand := "PATH=\"$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin\" node \"$HOME/.local/bin/agy-statusline.mjs\"" -}}
 {{- if eq .chezmoi.os "windows" -}}
-  {{- $desiredCommand = "node \"%USERPROFILE%\\.local\\bin\\agy-statusline.mjs\"" -}}
+  {{- $desiredCommand = "node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs" -}}
 {{- end -}}
 {{- $existing := get $config "statusLine" -}}
 {{- if and (kindIs "map" $existing) (eq (get $existing "type") "command") (eq (get $existing "command") $desiredCommand) (eq (get $existing "enabled") true) -}}
@@ -24,5 +24,5 @@
   {{- $_ := set $nextStatusLine "command" $desiredCommand -}}
   {{- $_ := set $nextStatusLine "enabled" true -}}
   {{- $_ := set $config "statusLine" $nextStatusLine -}}
-  {{- toPrettyJson $config }}
-{{ end -}}
+  {{- toPrettyJson $config -}}
+{{- end -}}

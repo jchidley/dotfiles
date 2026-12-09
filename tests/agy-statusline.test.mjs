@@ -13,7 +13,7 @@ const relativeScript = '.local/bin/agy-statusline.mjs';
 
 const expectedCommands = {
   linux: 'PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin" node "$HOME/.local/bin/agy-statusline.mjs"',
-  windows: 'node "%USERPROFILE%\\.local\\bin\\agy-statusline.mjs"',
+  windows: 'node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs',
 };
 
 function fixture(t, os = 'linux') {
@@ -51,6 +51,10 @@ function fixture(t, os = 'linux') {
   };
 }
 
+test('Windows statusLine command avoids embedded double quotes for cmd /c', () => {
+  assert.equal(expectedCommands.windows.includes('"'), false);
+});
+
 for (const os of ['linux', 'windows']) {
   test(`chezmoi creates Antigravity settings.json on a fresh ${os} home and is idempotent`, (t) => {
     const f = fixture(t, os);
@@ -64,6 +68,8 @@ for (const os of ['linux', 'windows']) {
       },
     });
     const rendered = f.readSettingsRaw();
+    assert.ok(rendered.endsWith('\n'), 'rendered settings.json must end with a newline');
+    assert.equal(rendered.endsWith('\n\n'), false, 'rendered settings.json must not have extra trailing blank lines');
     const second = f.applySettings();
     assert.equal(second.status, 0, second.stderr);
     assert.equal(f.readSettingsRaw(), rendered);
