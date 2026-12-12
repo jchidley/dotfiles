@@ -33,7 +33,7 @@ for (const os of ['linux', 'windows']) {
     const fresh = parseTomlViaPython(freshRaw);
     assert.deepEqual(fresh, {
       model: 'gpt-6.2-sol',
-      model_reasoning_effort: 'medium',
+      model_reasoning_effort: 'high',
       features: { hooks: true },
     });
 
@@ -60,6 +60,7 @@ for (const os of ['linux', 'windows']) {
       '[hooks.state."/home/jack/.codex/hooks.json:session_start:0:0"]',
       'trusted_hash = "sha256:abc"',
       'enabled = false',
+      ...(os === 'windows' ? ['', '[windows]', 'sandbox = "elevated"'] : []),
       '',
     ].join('\n'));
 
@@ -67,7 +68,7 @@ for (const os of ['linux', 'windows']) {
     const reconciled = parseTomlViaPython(reconciledRaw);
     assert.deepEqual(reconciled, {
       model: 'gpt-6.2-sol',
-      model_reasoning_effort: 'medium',
+      model_reasoning_effort: 'high',
       features: { hooks: true, custom_flag: true },
       projects: { '/home/jack/git/dotfiles': { trust_level: 'trusted' } },
       tui: {
@@ -82,6 +83,7 @@ for (const os of ['linux', 'windows']) {
           },
         },
       },
+      ...(os === 'windows' ? { windows: { sandbox: 'elevated' } } : {}),
     });
 
     // Idempotence: rendering after writing the reconciled file produces identical output.

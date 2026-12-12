@@ -9,8 +9,8 @@
 {{- $features = merge (dict "hooks" true) $live.features -}}
 {{- $_ := set $features "hooks" true -}}
 {{- end -}}
-{{- $out := dict "model" "gpt-6.2-sol" "model_reasoning_effort" "medium" "features" $features -}}
-{{- range $key := list "projects" "tui" "hooks" -}}
+{{- $out := dict "model" "gpt-6.2-sol" "model_reasoning_effort" "high" "features" $features -}}
+{{- range $key := list "projects" "tui" "hooks" "windows" -}}
 {{- if hasKey $live $key -}}
 {{- $_ := set $out $key (index $live $key) -}}
 {{- end -}}
