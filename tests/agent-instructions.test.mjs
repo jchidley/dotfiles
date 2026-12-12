@@ -52,6 +52,8 @@ for (const os of ['linux', 'windows']) {
     assert.match(homeAgents, /^## Python execution policy/m);
     assert.match(homeAgents, /^## Secrets \(`ak`\)/m);
     assert.doesNotMatch(homeAgents, /\bopenai-docs\b/);
+    assert.doesNotMatch(homeAgents, /Pi 0\.85\+/);
+    assert.doesNotMatch(homeAgents, /\b(?:mutation-testing|property-testing|youtube-transcript|freshen)\b/);
 
     // OS-specific clipboard/open helpers render appropriately.
     if (os === 'windows') {

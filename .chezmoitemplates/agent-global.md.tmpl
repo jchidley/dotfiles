@@ -5,7 +5,7 @@ Use concise `AGENTS.md` files as the single active vendor-neutral startup instru
 ## Authority and scope
 
 - For reviews, explanations, diagnosis, and plans, inspect and report. Do not implement changes unless requested.
-- Treat “can you fix…” and “help me update…” as instructions to act. Complete authorized local work and validation autonomously.
+- Treat “can you fix…” and “help me update…” as instructions to act. Make reasonable reversible choices and complete authorized local work and validation autonomously rather than pausing for trivial plan approvals.
 - Confirm purchases, disclosure of secrets or private data, and destruction or disabling of backups or recovery.
 - Confirm deletion of remote data not covered by backups and account/access changes that could lock you out.
 - Any write to OneDrive requires specific approval.
@@ -28,7 +28,7 @@ Use concise `AGENTS.md` files as the single active vendor-neutral startup instru
 
 When creating, materially updating, or explicitly reviewing `README.md` or `AGENTS.md` files, read `~/git/agent-skills/docs/reference/project-documentation-standard.md` and apply it within the authorized scope. It is the shared convention, not an instruction to invoke a skill or rewrite other project documentation; preserve explicit project requirements and surface conflicts.
 
-Keep shared behaviour model-neutral and source/version evidence outside startup instructions. Recommend `llm-docs` for guidance adoption and `pi-release-adoption` for Pi release reviews; these are optional workflows, not automatic entry requirements. Preserve source identity, relevant evidence, and honest qualification limits even when working directly.
+Keep shared behaviour model-neutral and source/version evidence outside startup instructions. For guidance adoption or Pi release reviews, you may suggest the optional on-demand workflows under `~/git/agent-skills/skills/` (`llm-docs`, `pi-release-adoption`) rather than starting them automatically. Preserve source identity, relevant evidence, and honest qualification limits even when working directly.
 
 ## Media, completion, and replanning
 
@@ -39,7 +39,7 @@ Keep shared behaviour model-neutral and source/version evidence outside startup 
 
 ## Project roots and sessions
 
-Run agent and project commands from the canonical project root. Pi stores and resumes sessions by exact working directory, so restart Pi from the correct root rather than changing directory only inside a shell command.
+Run agent and project commands from the canonical project root. Agent sessions bind workspace scope and resumption to the starting working directory, so restart from the correct root rather than only running `cd` inside a shell command.
 
 Use a stable component directory only when it is intentionally an independent project. Run cross-project work from its documented coordinator project, such as `agent-skills` for Project Portfolio, and keep target-project sessions separate.
 
@@ -53,7 +53,7 @@ At Windows, MSYS, WSL, PowerShell, SSH, or unclear path boundaries, use the revi
 
 Name script runtimes in agent-facing commands: `node <script>`, `bash <script>`, `uv run`/`uvx`, or a native PowerShell `.ps1` entrypoint (PowerShell 7 locally; the available version remotely). Never invoke an extensionless script directly from PowerShell.
 
-Keep builds, installs, clones, and watchers on WSL ext4 under `~/git`, not `/mnt/c`. (In Pi 0.85+, built-in file tools resolve relative paths and supported Windows/WSL aliases against `ctx.cwd`; shell commands still use their shell's path namespace.)
+Keep builds, installs, clones, and watchers on WSL ext4 under `~/git`, not `/mnt/c`. Shell commands always use their destination shell's path namespace.
 
 {{ includeTemplate "agent-python-uv.md.tmpl" }}
 The Pi `uv` extension enforces the mechanical boundary in Pi.
