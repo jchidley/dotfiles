@@ -24,7 +24,7 @@ for (const os of ['linux', 'windows']) {
     assert.equal(fresh.defaultThinkingLevel, 'high');
     assert.equal('lastChangelogVersion' in fresh, false);
     assert.deepEqual(fresh.enabledModels, [
-      'openai/gpt-6.2-sol', 'openai/gpt-6.2-astra', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra',
+      'openai/gpt-6.2-sol', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra', 'openai/gpt-6.3-astra',
     ]);
     assert.deepEqual(fresh.defaultTools, os === 'windows'
       ? ['read', 'powershell', 'edit', 'write', 'codemode'] : ['+codemode']);
@@ -40,22 +40,11 @@ for (const os of ['linux', 'windows']) {
       'git:github.com/giuseppecrj/pi-herdr-agents@main', 'npm:pi-copy-message',
     ]);
     assert.equal(fresh.packages[0].source, '../../git/agent-skills');
-    assert.ok(fresh.packages[0].skills.includes('!**/*'));
-    assert.ok(fresh.packages[0].skills.includes('+skills/web-search'));
-    assert.ok(fresh.packages[0].skills.includes('+skills/summary'));
-    assert.ok(fresh.packages[0].skills.includes('+skills/sharpen'));
-    assert.ok(fresh.packages[0].skills.includes('+skills/freshen'));
-    for (const retired of [
-      '+skills/brave-search',
-      '+skills/pi-warden-rules',
-      '+skills/docs-rationalisation',
-      '+skills/human-docs',
-      '+skills/openai-docs',
-      '+skills/pi-session-history',
-      '+skills/repo-preflight',
-    ]) {
-      assert.ok(!fresh.packages[0].skills.includes(retired), `retired skill should be absent: ${retired}`);
-    }
+    assert.deepEqual(fresh.packages[0].skills, [
+      '!**/*', '+skills/browser-tools', '+skills/github-api', '+skills/project-portfolio',
+      '+skills/sharpen', '+skills/summary', '+skills/test-audit', '+skills/web-search', '+skills/windows-env',
+    ]);
+    assert.equal(fresh.packages[0].extensions, undefined, 'fresh installs need package UV enforcement');
     mkdirSync(join(home, '.pi/agent'), { recursive: true });
     const deviceId = '00000000-0000-4000-8000-000000000001';
     const lastChangelogVersion = '1.8.0';
@@ -80,5 +69,16 @@ for (const os of ['linux', 'windows']) {
     });
     writeFileSync(settings, JSON.stringify(reconciled));
     assert.deepEqual(render(), reconciled);
+    const base = join(home, '.pi/agent/lib/base-harness');
+    mkdirSync(join(base, 'extensions/uv'), { recursive: true });
+    writeFileSync(join(base, 'extensions/uv/index.ts'), '');
+    assert.equal(render().packages[0].extensions, undefined);
+    mkdirSync(join(base, 'skills/codex-status'), { recursive: true });
+    mkdirSync(join(base, 'prompts'));
+    writeFileSync(join(base, 'prompts/research.md'), '');
+    const split = render();
+    assert.deepEqual(split.packages[0].extensions, []);
+    assert.ok(split.extensions.includes('lib/base-harness/extensions/uv'));
+    assert.deepEqual(split.prompts, ['lib/base-harness/prompts/research.md']);
   });
 }

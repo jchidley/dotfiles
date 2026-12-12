@@ -38,28 +38,26 @@
   "transport": "websocket",
   "httpIdleTimeoutMs": 0,
   "websocketConnectTimeoutMs": 60000,
+{{- $base := joinPath .chezmoi.homeDir ".pi" "agent" "lib" "base-harness" }}
+{{- $split := and (stat (joinPath $base "extensions" "uv" "index.ts")) (stat (joinPath $base "skills" "codex-status")) (stat (joinPath $base "prompts" "research.md")) }}
+{{- if $split }}
+  "extensions": ["lib/base-harness/extensions/codex-status.ts", "lib/base-harness/extensions/uv", "lib/base-harness/extensions/z2m"],
+  "prompts": ["lib/base-harness/prompts/research.md"],
+{{- end }}
   "packages": [
     {
       "source": "../../git/agent-skills",
+{{- if $split }}
+      "extensions": [], "prompts": [], "themes": [],
+{{- end }}
       "skills": [
         "!**/*",
-        "+skills/balls-mode",
         "+skills/browser-tools",
-        "+skills/codex-status",
-        "+skills/freshen",
         "+skills/github-api",
-        "+skills/llm-docs",
-        "+skills/mutation-testing",
-        "+skills/pi-release-adoption",
         "+skills/project-portfolio",
-        "+skills/project-standards",
-        "+skills/property-testing",
-        "+skills/search-benchmark",
         "+skills/sharpen",
-        "+skills/spider-cli",
         "+skills/summary",
         "+skills/test-audit",
-        "+skills/tmux",
         "+skills/web-search",
         "+skills/windows-env"
       ]
@@ -75,9 +73,9 @@
   ],
   "enabledModels": [
     "openai/gpt-6.2-sol",
-    "openai/gpt-6.2-astra",
     "openai/gpt-6-luna",
-    "openai/gpt-6.1-terra"
+    "openai/gpt-6.1-terra",
+    "openai/gpt-6.3-astra"
   ],
   "hideThinkingBlock": true,
 {{- if hasKey $liveSettings "deviceId" }}
