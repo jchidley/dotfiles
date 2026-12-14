@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# jpimin is a symlink to this launcher; only the underlying CLI differs.
+# jpimin shares argument handling but keeps its existing development defaults.
 command=pi
+fixed=(-ne -ns -np -nc --no-themes --no-approve)
+tools=read,bash,edit,write
 if [[ "${0##*/}" == jpimin ]]; then
   command=jpi
+else
+  fixed+=(-e builtin:codemode --no-mcp)
+  tools+=,codemode
 fi
 
 # --discover makes only ask-extra available; it does not invoke the skill.
@@ -28,4 +33,4 @@ if [[ "$discover" == true ]]; then
   args=(--skill "$skill" "${args[@]}")
 fi
 
-exec "$command" -ne -ns -np -nc --no-themes --no-approve --tools read,bash,edit,write "${args[@]}"
+exec "$command" "${fixed[@]}" --tools "$tools" "${args[@]}"

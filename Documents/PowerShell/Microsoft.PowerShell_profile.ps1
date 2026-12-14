@@ -30,6 +30,11 @@ if (Get-Command hx -ErrorAction SilentlyContinue) {
     $env:EDITOR = 'hx'
 }
 
+# --- Pi shortcut ---
+function pimin {
+    & pi -ne -ns -np -nc --no-themes --no-approve -e builtin:codemode --no-mcp --tools 'read,powershell,edit,write,codemode' @args
+}
+
 # --- WSL shortcuts ---
 function deb {
     Initialize-AkVault

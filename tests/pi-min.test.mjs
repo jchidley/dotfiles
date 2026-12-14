@@ -5,8 +5,12 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
+const minimalFlags = ['-ne', '-ns', '-np', '-nc', '--no-themes', '--no-approve'];
+const codemodeFlags = ['-e', 'builtin:codemode', '--no-mcp'];
+const literalArgs = ['--print', 'a b', '', '*', 'quote"'];
+
 for (const command of ['jpi', 'pi']) {
-  test(`${command}min forwards fixed flags and literal arguments, cwd, environment and exit status`, (t) => {
+  test(`${command}min forwards fixed flags and literal arguments, cwd, environment and exit status`, { skip: process.platform === 'win32' }, (t) => {
     const root = mkdtempSync(join(tmpdir(), 'pi-min-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     writeFileSync(join(root, command), `#!/usr/bin/env bash
@@ -26,8 +30,10 @@ exec node -e 'console.log(JSON.stringify({args: process.argv.slice(1), cwd: proc
       cwd: root, encoding: 'utf8',
       env: { ...process.env, HOME: home, PI_CODING_AGENT_DIR: '', PATH: `${root}:${process.env.PATH}`, PI_TEST_MARKER: 'keep', PI_TEST_EXIT: exit, ...env },
     });
-    const fixed = ['-ne', '-ns', '-np', '-nc', '--no-themes', '--no-approve', '--tools', 'read,bash,edit,write'];
-    for (const args of [[], ['--print', 'a b', '', '*', 'quote"']]) {
+    const fixed = command === 'pi'
+      ? [...minimalFlags, ...codemodeFlags, '--tools', 'read,bash,edit,write,codemode']
+      : [...minimalFlags, '--tools', 'read,bash,edit,write'];
+    for (const args of [[], literalArgs]) {
       const result = run(args);
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(JSON.parse(result.stdout), { args: [...fixed, ...args], cwd: root, marker: 'keep' });
@@ -53,3 +59,30 @@ exec node -e 'console.log(JSON.stringify({args: process.argv.slice(1), cwd: proc
     }
   });
 }
+
+test('PowerShell pimin forwards fixed flags and literal arguments', { skip: process.platform !== 'win32' }, () => {
+  const profile = resolve(import.meta.dirname, '../Documents/PowerShell/Microsoft.PowerShell_profile.ps1');
+  // Load just the shortcut; don't run the profile's startup integrations.
+  const script = `
+$ErrorActionPreference = 'Stop'
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($env:PI_TEST_PROFILE, [ref]$null, [ref]$null)
+$shortcut = $ast.Find({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'pimin'
+}, $false)
+. ([scriptblock]::Create($shortcut.Extent.Text))
+function pi { ConvertTo-Json -Compress -InputObject $args }
+$piminArgs = ConvertFrom-Json $env:PI_TEST_ARGS
+pimin @piminArgs
+`;
+  const result = spawnSync('pwsh.exe', [
+    '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64'),
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, PI_TEST_PROFILE: profile, PI_TEST_ARGS: JSON.stringify(literalArgs) },
+  });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [
+    ...minimalFlags, ...codemodeFlags, '--tools', 'read,powershell,edit,write,codemode', ...literalArgs,
+  ]);
+});

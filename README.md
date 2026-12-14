@@ -55,6 +55,8 @@ chezmoi edit ~/.bashrc_custom
 DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
 ```
 
+Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-in codemode extension and a small tool set. MCP is disabled. The shell tool is `powershell` on Windows PowerShell and `bash` on Bash.
+
 ## Configuration, Effects, and Limitations
 
 - **Managed by chezmoi**:
