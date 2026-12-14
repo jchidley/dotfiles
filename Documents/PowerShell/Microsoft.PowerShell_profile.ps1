@@ -30,27 +30,14 @@ if (Get-Command hx -ErrorAction SilentlyContinue) {
     $env:EDITOR = 'hx'
 }
 
-# Enable TypeSafe in Pi by default.
-$env:PI_TYPESAFE_ENABLED = '1'
-
 # --- WSL shortcuts ---
 function deb {
-    $distro = 'Debian'
-    if (Test-Path $script:AkVaultConfig) {
-        try {
-            Initialize-AkVault
-            if ($script:AkWslDistro) { $distro = $script:AkWslDistro }
-        } catch {
-            $distro = 'Debian'
-        }
-    }
-    wsl.exe -d $distro -u jack --cd '~' --exec bash --login
+    Initialize-AkVault
+    wsl.exe -d $script:AkWslDistro -u jack --cd '~' --exec bash --login
 }
 
 # API Keys Manager
-# The authoritative GPG store is in the explicitly named WSL distro configured
-# by chezmoi at ~/.config/ak/vault.conf. Secret decryption stays lazy so shell
-# startup never blocks on WSL/GPG pinentry.
+# Only Debian's visible login unlocks the vault.
 $script:AkVaultConfig = "$env:USERPROFILE\.config\ak\vault.conf"
 $script:AkExportProfile = "$env:USERPROFILE\.envrc"
 $script:AkVaultPath = "/home/jack/git/ak/bin/ak"
@@ -118,4 +105,10 @@ $scratchDir = "$env:USERPROFILE\tmp"
 if (-not (Test-Path $scratchDir)) { $null = New-Item -ItemType Directory -Path $scratchDir -Force }
 if ((Get-Location).ProviderPath -eq $env:USERPROFILE) {
     Set-Location $scratchDir
+}
+
+# Refresh after the initial directory and other shell integrations are in place.
+if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
+    -not ([Environment]::GetCommandLineArgs() -match '^-(?:NonI\w*|File|f|Command|c|EncodedCommand|ec)$')) {
+    Initialize-AkProfile
 }

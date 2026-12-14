@@ -8,6 +8,8 @@ If cancelled or unsuccessful, the shell reports that credentials remain locked. 
 
 Windows PowerShell and background commands do not own password prompts. AK retrieval outside the login coordinator uses cached GPG access or fails. Direnv exports only the existing allowlist and cannot trigger pinentry. Restic's proposed provider likewise requests cached-only access.
 
+Interactive Windows PowerShell 7 reads the home `~/.envrc` allowlist at startup and on directory changes. It gets keys from the named Debian vault and clears managed exports at the Debian session deadline or on failed refresh. After unlocking Debian in another terminal, change directory or run `Import-AkExportProfile` to refresh an existing shell. Restart applications launched before the refresh to inherit the new environment.
+
 ## GitHub access for agents
 
 Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, and Windows `gh` uses its native keyring. WSL does not borrow either credential. In a trusted WSL login, the managed direnv profile requests the GitHub token from AK; Git for github.com and gist.github.com delegates HTTPS authentication to `gh`. Use a provider-expiring token in AK. Do not use `gh auth login` to create a second, persistent WSL login. Without the token, authenticated operations should fail rather than fall back to a plaintext `hosts.yml` credential.

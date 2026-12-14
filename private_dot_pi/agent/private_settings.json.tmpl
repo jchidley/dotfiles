@@ -44,6 +44,7 @@
   "extensions": ["lib/base-harness/extensions/codex-status.ts", "lib/base-harness/extensions/uv", "lib/base-harness/extensions/z2m"],
   "prompts": ["lib/base-harness/prompts/research.md"],
 {{- end }}
+  "skills": ["../../git/agent-skills/.agents/skills/typesafe-ai/SKILL.md"],
   "packages": [
     {
       "source": "../../git/agent-skills",
@@ -62,7 +63,6 @@
         "+skills/windows-env"
       ]
     },
-    "npm:pi-typesafe",
     "git:github.com/giuseppecrj/pi-herdr-agents@main",
     "npm:pi-copy-message"
 {{- range (get $liveSettings "packages" | default (list)) }}

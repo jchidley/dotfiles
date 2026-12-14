@@ -35,8 +35,8 @@ for (const os of ['linux', 'windows']) {
     assert.equal(fresh.fullscreenCopyOnSelect, true);
     assert.equal('deviceId' in fresh, false);
     assert.equal('extensionChangelogVersions' in fresh, false);
+    assert.deepEqual(fresh.skills, ['../../git/agent-skills/.agents/skills/typesafe-ai/SKILL.md']);
     assert.deepEqual(fresh.packages.slice(1), [
-      'npm:pi-typesafe',
       'git:github.com/giuseppecrj/pi-herdr-agents@main', 'npm:pi-copy-message',
     ]);
     assert.equal(fresh.packages[0].source, '../../git/agent-skills');
@@ -58,7 +58,7 @@ for (const os of ['linux', 'windows']) {
       deviceId, lastChangelogVersion, extensionChangelogVersions,
       defaultProvider: 'obsolete', extraRuntimeField: 'not-managed',
       packages: [
-        local[0], 'npm:pi-warden', local[1],
+        local[0], 'npm:pi-warden', 'npm:pi-typesafe', local[1],
         { source: join(home, 'other', 'git', 'pstack'), skills: ['+skills/architect'] },
       ],
     }));

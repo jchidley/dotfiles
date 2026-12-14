@@ -16,9 +16,6 @@ else
   export EDITOR="nano"
 fi
 
-# Enable TypeSafe in Pi by default.
-export PI_TYPESAFE_ENABLED=1
-
 # WSL2: use win-open as BROWSER so OAuth callbacks work (xdg-open doesn't).
 _windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
 if [[ -f "$_windows_env_dir/SKILL.md" && -x "$_windows_env_dir/win-open" ]]; then
