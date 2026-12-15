@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# jpimin shares argument handling but keeps its existing development defaults.
+# jpimin uses the development launcher and its own tool defaults.
 command=pi
 fixed=(-ne -ns -np -nc --no-themes --no-approve)
 tools=read,bash,edit,write
@@ -12,25 +12,4 @@ else
   tools+=,codemode
 fi
 
-# --discover makes only ask-extra available; it does not invoke the skill.
-discover=false
-args=()
-while (( $# )); do
-  case "$1" in
-    --discover) discover=true ;;
-    --) args+=("$@"); break ;;
-    *) args+=("$1") ;;
-  esac
-  shift
-done
-
-if [[ "$discover" == true ]]; then
-  skill="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/skills/ask-extra/SKILL.md"
-  if [[ ! -f "$skill" ]]; then
-    echo "${0##*/}: --discover requires $skill; install ask-extra in the Pi agent directory." >&2
-    exit 1
-  fi
-  args=(--skill "$skill" "${args[@]}")
-fi
-
-exec "$command" "${fixed[@]}" --tools "$tools" "${args[@]}"
+exec "$command" "${fixed[@]}" --tools "$tools" "$@"

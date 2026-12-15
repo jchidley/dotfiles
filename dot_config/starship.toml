@@ -1,0 +1,33 @@
+# Directory, identity, and Git state above the PowerShell input line.
+format = '$directory$username$hostname$git_branch$git_status$line_break$character'
+add_newline = false
+command_timeout = 3000
+scan_timeout = 500
+
+[username]
+show_always = true
+format = ' [$user]($style)'
+style_user = 'bold green'
+style_root = 'bold green'
+
+[hostname]
+ssh_only = false
+format = '[@$hostname]($style)'
+style = 'bold green'
+
+[directory]
+format = '[$path]($style)'
+style = 'bold blue'
+truncation_length = 0
+truncate_to_repo = false
+
+[git_branch]
+format = ' [$branch]($style)'
+style = 'bold cyan'
+
+[git_status]
+format = '( [\[$all_status$ahead_behind\]]($style))'
+
+[character]
+success_symbol = '>'
+error_symbol = '[>](bold red)'

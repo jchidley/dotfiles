@@ -1,20 +1,44 @@
-# rg and fd use regex searching semantics or file/directory glob
-(Get-PSReadlineOption).HistorySavePath
-$env:USERPROFILE\git\dotfiles
-Documents\PowerShell\Microsoft.PowerShell_profile.ps1 # in $env:USERPROFILE\git\dotfiles
-gci env: # environment variables
-Get-Content $env:USERPROFILE\.config\ak\vault.conf # authoritative named WSL distro for GPG-backed ak
-Get-Content $env:USERPROFILE\.envrc # reviewed service allowlist imported into WSL direnv and PowerShell
-ak-list # list the configured named distro's ak services
-ak-get <service> # explicit on-demand GPG access; no default-distro or Credential Manager fallback
+# Search and navigation
+rg 'pattern' .                  # search file contents
+fd 'name' .                     # find files or directories
+z <directory words>              # jump to a known directory; zi lists matches
+cd ~/tmp                        # shell scratch directory
+# rg skips .git and OneDrive and stays on each search root's filesystem.
+# Start on a Windows drive; don't start a default search in a WSL share.
+
+# Command history
+Ctrl+R                          # PSReadLine reverse history search
+Get-Content (Get-PSReadLineOption).HistorySavePath -Tail 50 # list recent saved commands
+(Get-PSReadlineOption).HistorySavePath # saved history path
+# PSReadLine lists matching history as you type. F2 toggles the list and inline views.
+
+# Python
+uv run python <script.py>       # run a script with uv-managed Python
+uvx <tool>                      # run a Python CLI tool
+
+# Git and credentials
+git remote -v                   # check whether this repo uses HTTPS or SSH
+# Windows Git HTTPS uses its Windows credential helper, separate from the WSL vault.
+# The vault and the up-to-20h GPG/SSH unlock window live in Linux/WSL.
+# Expiry does not revoke API keys already inherited by running sessions or jobs.
+# The PowerShell profile clears its own managed exports, not copies in child processes.
+# Only the provider can expire or revoke the token itself.
+Import-AkExportProfile          # refresh approved exports from cache without prompting
+Get-Content ~/.config/ak/vault.conf # configured WSL distro
+Get-Content ~/.envrc            # reviewed export allowlist
 # Bitwarden is human-managed and must not be automated by agents.
-wt -w last sp -V -p "Debian4" `; mf left `; sp -H
+
+# Clipboard and OS boundary
+c1 / c1 -n                      # flatten clipboard to one line (with/without spaces)
 wt -w last new-tab -p "Debian4"
-rm $env:USERPROFILE\AppData\Local\helix\helix.log # gets large
-Python: use uv or uvx
+wt -w last sp -V -p "Debian4" `; mf left `; sp -H
+
+# Windows maintenance
+cd $env:USERPROFILE\git\dotfiles # PowerShell profile source is in Documents\PowerShell
+Get-ChildItem Env: | Select-Object -ExpandProperty Name # list environment variable names only
+rm $env:USERPROFILE\AppData\Local\helix\helix.log # can grow large
 cd $env:TEMP
-# SMB/iPhone file transfer: enable Windows File and Printer Sharing on Private networks, then disable after use
+# SMB/iPhone: temporarily enable File and Printer Sharing on Private networks only.
 sudo pwsh.exe -NoLogo -NoProfile -Command "Set-NetFirewallRule -DisplayGroup 'File and Printer Sharing' -Enabled True -Profile Private"
 sudo pwsh.exe -NoLogo -NoProfile -Command "Set-NetFirewallRule -DisplayGroup 'File and Printer Sharing' -Enabled False -Profile Private"
-# Network Discovery can stay off if connecting directly, e.g. smb://black/AppleShare
-c1 / c1 -n # flatten clipboard to 1 line (-n: no-space join)
+# Network Discovery can stay off if connecting directly, e.g. smb://black/AppleShare.

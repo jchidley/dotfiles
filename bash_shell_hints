@@ -1,20 +1,34 @@
-# Quick hints
+# Search and navigation
+rg 'pattern' .                  # search file contents
+fd 'name' .                     # find files or directories
+z <directory words>              # jump to a known directory; zi lists matches
+cd ~/tmp                        # shell scratch directory
+# rg skips .git and OneDrive and stays on each search root's filesystem.
+# Start on the Linux filesystem in WSL; Windows Git Bash starts on Windows.
 
-# Search / history
-rg <pattern> <path>              # fast search
-fd <name>                        # fast find
-Ctrl-R                           # McFly history search
-history                          # show shell history
-history -a                       # manually flush current shell history
+# Command history
+Ctrl-R                          # McFly list/search when installed
+history                         # list Bash commands (history -a flushes new entries)
+echo "$HISTFILE"                 # saved history path
 
-# Secrets (GPG / ak)
-ak list                          # show configured services + status
-ak get <service>                 # decrypt one secret inside a consuming command
-direnv reload                    # refresh ~/.envrc exports after changing vault/profile
-credential-reset                 # start a fresh 20h GPG + SSH window (prompts again)
-credential-unlock                # retry unlocking credentials if locked
-gpgconf --kill gpg-agent         # lock GPG cache immediately
+# Python
+uv run python <script.py>       # run a script with uv-managed Python
+uvx <tool>                      # run a Python CLI tool
 
-# WSL / Windows
-wslpath "C:\Users\jackc\Downloads"  # Windows path -> WSL path
-c1 / c1 -n                       # flatten clipboard to 1 line (-n: no-space join)
+# Git and credentials
+git remote -v                   # check whether this repo uses HTTPS or SSH
+# Windows Git Bash can use the Windows Git HTTPS helper.
+# The vault and the up-to-20h GPG/SSH unlock window live in Linux/WSL.
+# Expiry does not revoke API keys already inherited by running sessions or jobs.
+# A key already exported in Bash can remain there until direnv unloads it or you exit.
+# Only the provider can expire or revoke the token itself.
+# Linux/WSL only:
+credential-unlock               # retry or reuse the current unlock window
+credential-reset                # explicitly start a fresh window; prompts again
+direnv reload                   # refresh allowed ~/.envrc exports from cache
+ak list                         # list vault services
+ak get <service>                # use inside a consuming command; don't print secrets
+
+# Clipboard and OS boundary
+c1 / c1 -n                      # WSL: flatten clipboard to one line (with/without spaces)
+wslpath 'C:\Users\jackc\Downloads' # WSL: Windows path -> Linux path

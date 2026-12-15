@@ -3,18 +3,32 @@
 # - nullglob: patterns that don't match expand to nothing
 shopt -s globstar nullglob
 
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-
-# Preferred editor (Helix if installed, fallback to nano)
-if command -v hx >/dev/null 2>&1; then
-  export SUDO_EDITOR="hx"
-  export VISUAL="hx"
-  export EDITOR="hx"
-else
-  export SUDO_EDITOR="nano"
-  export VISUAL="nano"
-  export EDITOR="nano"
+# Directory, identity, and Git state above the input line.
+if [[ $- == *i* ]]; then
+  if ! declare -F __git_ps1 >/dev/null && [[ -r /usr/lib/git-core/git-sh-prompt ]]; then
+    source /usr/lib/git-core/git-sh-prompt
+  fi
+  if [[ ${TERM:-} == xterm-color || ${TERM:-} == *-256color ]] ||
+      { [[ -n ${force_color_prompt:-} && -x /usr/bin/tput ]] && /usr/bin/tput setaf 1 >&/dev/null; }; then
+    PS1='\[\033[01;34m\]\w\[\033[00m\] \[\033[01;32m\]\u@\h\[\033[00m\]'
+  else
+    PS1='\w \u@\h'
+  fi
+  unset force_color_prompt
+  PS1+='${debian_chroot:+ ($debian_chroot)}'
+  if declare -F __git_ps1 >/dev/null; then
+    GIT_PS1_SHOWDIRTYSTATE=1
+    GIT_PS1_SHOWUNTRACKEDFILES=1
+    GIT_PS1_SHOWUPSTREAM=auto
+    PS1+='$(__git_ps1 " [%s]")'
+  fi
+  PS1+='\n\$ '
+  case ${TERM:-} in
+    xterm*|rxvt*) PS1='\[\e]0;\u@\h: \w\a\]'"$PS1" ;;
+  esac
 fi
+
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # WSL2: use win-open as BROWSER so OAuth callbacks work (xdg-open doesn't).
 _windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
@@ -23,10 +37,7 @@ if [[ -f "$_windows_env_dir/SKILL.md" && -x "$_windows_env_dir/win-open" ]]; the
 fi
 unset _windows_env_dir
 
-[ -t 1 ] && [ -f "$HOME/bash_shell_hints" ] && cat "$HOME/bash_shell_hints"
-
-# Echo zoxide path cd'd to
-export _ZO_ECHO=1
+[ -t 1 ] && [ -f "$HOME/bash_shell_hints" ] && printf '%s\n' 'cat ~/bash_shell_hints'
 
 path_prepend "$HOME/.local/bin"
 
@@ -93,10 +104,6 @@ else
   fi
 fi
 
-# Optional agent CLI shortcuts (only when installed)
-command -v claude >/dev/null 2>&1 && alias clauded='claude --dangerously-skip-permissions'
-command -v codex >/dev/null 2>&1 && alias codexd='codex -s danger-full-access'
-
 # fnm (resolve path relative to current user)
 if [ -n "$XDG_DATA_HOME" ] && [ -x "$XDG_DATA_HOME/fnm/fnm" ]; then
   FNM_PATH="$XDG_DATA_HOME/fnm"
@@ -107,18 +114,38 @@ elif [ -x "$HOME/.fnm/fnm" ]; then
 else
   FNM_PATH=""
 fi
-if [ -n "$FNM_PATH" ]; then
-  case ":$PATH:" in
-    *":$FNM_PATH:"*) ;;
-    *) export PATH="$FNM_PATH:$PATH" ;;
-  esac
-  eval "$("$FNM_PATH/fnm" env --shell bash)"
+if [[ -n "$FNM_PATH" ]] &&
+    _fnm_env=$("$FNM_PATH/fnm" env --shell bash --version-file-strategy recursive); then
+  path_prepend "$FNM_PATH"
+  eval "$_fnm_env"
+  if [[ $- == *i* ]]; then
+    # Sync after cd, and before the next prompt if another tool (e.g. zoxide) changed PWD.
+    _fnm_sync_node() {
+      local previous_status=$?
+      if [[ ${_fnm_previous_dir-} != "$PWD" ]]; then
+        _fnm_previous_dir=$PWD
+        "$FNM_PATH/fnm" use --silent-if-unchanged || :
+      fi
+      return "$previous_status"
+    }
+    cd() {
+      builtin cd "$@" || return
+      _fnm_sync_node
+    }
+    _fnm_sync_node
+  fi
+fi
+unset _fnm_env
+
+# fnm can add a directory ahead of the user-local tools.
+path_prepend "$HOME/.local/bin"
+
+if command -v hx >/dev/null 2>&1; then
+  export SUDO_EDITOR="hx"
+  export VISUAL="hx"
+  export EDITOR="hx"
 fi
 
-# Prefer personal launchers over fnm's global npm executables.
-export PATH="$HOME/.local/bin:$PATH"
-
-# uv shell completions
 [ -t 1 ] && command -v uv >/dev/null 2>&1 && eval "$(uv generate-shell-completion bash)"
 [ -t 1 ] && command -v uvx >/dev/null 2>&1 && eval "$(uvx --generate-shell-completion bash)"
 
@@ -128,4 +155,18 @@ scratch="$HOME/tmp"
 [[ -d "$scratch" ]] || mkdir -p "$scratch"
 if [[ "$PWD" == "$HOME" ]]; then
   cd "$scratch"
+fi
+
+# Run before direnv at the prompt, including after zoxide's builtin cd.
+if declare -F _fnm_sync_node >/dev/null; then
+  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
+    _fnm_prompt_commands=()
+    for _fnm_prompt_command in "${PROMPT_COMMAND[@]}"; do
+      [[ $_fnm_prompt_command == _fnm_sync_node ]] || _fnm_prompt_commands+=("$_fnm_prompt_command")
+    done
+    PROMPT_COMMAND=(_fnm_sync_node "${_fnm_prompt_commands[@]}")
+    unset _fnm_prompt_commands _fnm_prompt_command
+  elif [[ ";${PROMPT_COMMAND:-};" != *";_fnm_sync_node;"* ]]; then
+    PROMPT_COMMAND="_fnm_sync_node${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+  fi
 fi

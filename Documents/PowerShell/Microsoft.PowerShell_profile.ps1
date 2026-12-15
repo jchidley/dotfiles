@@ -12,13 +12,18 @@ $cacheDir = "$env:LOCALAPPDATA\pwsh-cache\$($PSVersionTable.PSVersion.Major)"
 if (-not (Test-Path $cacheDir)) { $null = New-Item -ItemType Directory -Path $cacheDir -Force }
 
 # --- PATH helpers ---
-function Add-PathOnce([string]$Dir) {
-    if ($Dir -and (Test-Path $Dir) -and ($env:PATH -split ';' -notcontains $Dir)) {
-        $env:PATH += ";$Dir"
+function Add-PathOnce {
+    param([string]$Dir, [switch]$First)
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir -PathType Container)) { return }
+    $entries = @(if ($env:PATH) { $env:PATH -split ';' })
+    if ($First) {
+        $env:PATH = (@($Dir) + ($entries -ne $Dir)) -join ';'
+    } elseif ($entries -notcontains $Dir) {
+        $env:PATH = ($entries + $Dir) -join ';'
     }
 }
 
-Add-PathOnce "$env:USERPROFILE\.local\bin"
+Add-PathOnce "$env:USERPROFILE\.local\bin" -First
 
 # Git Bash unix tools (needed by pi's bash tool when launched from PowerShell)
 Add-PathOnce "$env:USERPROFILE\scoop\apps\git\current\usr\bin"
@@ -35,17 +40,10 @@ function pimin {
     & pi -ne -ns -np -nc --no-themes --no-approve -e builtin:codemode --no-mcp --tools 'read,powershell,edit,write,codemode' @args
 }
 
-# --- WSL shortcuts ---
-function deb {
-    Initialize-AkVault
-    wsl.exe -d $script:AkWslDistro -u jack --cd '~' --exec bash --login
-}
-
 # API Keys Manager
 # Only Debian's visible login unlocks the vault.
 $script:AkVaultConfig = "$env:USERPROFILE\.config\ak\vault.conf"
 $script:AkExportProfile = "$env:USERPROFILE\.envrc"
-$script:AkVaultPath = "/home/jack/git/ak/bin/ak"
 $script:AkWslDistro = $null
 . (Join-Path $PSScriptRoot 'ak-profile.ps1')
 
@@ -115,5 +113,9 @@ if ((Get-Location).ProviderPath -eq $env:USERPROFILE) {
 # Refresh after the initial directory and other shell integrations are in place.
 if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
     -not ([Environment]::GetCommandLineArgs() -match '^-(?:NonI\w*|File|f|Command|c|EncodedCommand|ec)$')) {
+    if (-not [Console]::IsOutputRedirected -and $Host.UI.SupportsVirtualTerminal -and
+        (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
+        Set-PSReadLineOption -PredictionSource History -PredictionViewStyle ListView
+    }
     Initialize-AkProfile
 }

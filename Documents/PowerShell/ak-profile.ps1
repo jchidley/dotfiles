@@ -1,6 +1,6 @@
 #requires -Version 7.0
 # GPG-backed API-key integration for PowerShell 7.
-# The calling profile sets AkVaultConfig, AkExportProfile, AkVaultPath, and
+# The calling profile sets AkVaultConfig, AkExportProfile, and
 # AkWslDistro before importing this file.
 
 function Initialize-AkVault {
@@ -20,39 +20,6 @@ function Initialize-AkVault {
     }
     $script:AkWslDistro = $distro
 }
-
-function Invoke-AkVault {
-    param(
-        [string[]]$AkArguments,
-        [switch]$Quiet
-    )
-    Initialize-AkVault
-    if ($Quiet) {
-        $output = & wsl.exe -d $script:AkWslDistro --exec $script:AkVaultPath @AkArguments 2>$null
-        $exitCode = $LASTEXITCODE
-        if ($exitCode -ne 0) {
-            throw "ak failed in WSL distro '$script:AkWslDistro' (exit $exitCode)"
-        }
-        return $output
-    }
-
-    & wsl.exe -d $script:AkWslDistro --exec $script:AkVaultPath @AkArguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "ak failed in WSL distro '$script:AkWslDistro' (exit $LASTEXITCODE)"
-    }
-}
-
-function ak-get {
-    param([Parameter(Mandatory = $true)][string]$Service)
-    if ($Service -notmatch '^[A-Za-z0-9._-]+$') { throw "Invalid ak service: $Service" }
-    Invoke-AkVault @('get', $Service)
-}
-function ak-set {
-    param([Parameter(Mandatory = $true)][string]$Service)
-    if ($Service -notmatch '^[A-Za-z0-9._-]+$') { throw "Invalid ak service: $Service" }
-    Invoke-AkVault @('set', $Service)
-}
-function ak-list { Invoke-AkVault @('list') }
 
 function Get-AkProfileBatch {
     param(

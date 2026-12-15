@@ -3,6 +3,7 @@ AppData
 Documents
 ./ps_shell_hints
 .config/chezmoi/chezmoi.toml
+.config/starship.toml
 {{ end }}
 {{ if eq .chezmoi.os "windows" }}
 # Windows reserved device names (cause "unsupported file type" errors)
@@ -11,9 +12,11 @@ con
 aux
 prn
 {{ end }}
+{{ if and (ne .chezmoi.os "linux") (ne .chezmoi.os "windows") }}
+./bash_shell_hints
+{{ end }}
 {{ if ne .chezmoi.os "linux" }}
 .config/helix
-./bash_shell_hints
 .local/bin/pi-session-history
 .local/bin/psh
 .local/bin/clip1

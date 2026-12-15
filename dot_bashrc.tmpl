@@ -1,12 +1,18 @@
 # Start chezmoi template - "dot_bashrc.tmpl"
 
-# PATH helpers (avoid duplicates)
+# Prefer the requested directory, even if it already appears later in PATH.
 path_prepend() {
-  [ -d "$1" ] || return 0
-  case ":$PATH:" in
-    *":$1:"*) ;;
-    *) PATH="$1${PATH:+:$PATH}" ;;
-  esac
+  local dir=$1 rest=${PATH:-} entry next=$1
+  [ -d "$dir" ] || return 0
+  if [[ -n $rest ]]; then
+    while :; do
+      entry=${rest%%:*}
+      [[ $entry == "$dir" ]] || next+=":$entry"
+      [[ $rest == *:* ]] || break
+      rest=${rest#*:}
+    done
+  fi
+  export PATH=$next
 }
 
 path_append() {
@@ -19,19 +25,20 @@ path_append() {
 
 {{ if eq .chezmoi.os "windows" }}
 
-# windows
-# ripgrep profile
+# Native Windows rg needs a Windows config path. Git Bash turns // into /.
 export RIPGREP_CONFIG_PATH="$USERPROFILE/.ripgreprc"
 alias rg='rg --path-separator=//'
 
 # keep user-local tools available on Windows shells too
 path_prepend "$HOME/.local/bin"
 
-{{ else if eq .chezmoi.osRelease.id "debian" }}
+{{ else }}
 
-# debian
+export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
+{{ if eq .chezmoi.osRelease.id "debian" }}
 {{ include "dot_bashrc_debian" }}
+{{ end }}
 {{ end }}
 
 # Keep one deployed copy of custom settings instead of embedding stale copies.
