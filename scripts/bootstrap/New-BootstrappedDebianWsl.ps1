@@ -82,7 +82,7 @@ Write-Output "  bootstrap: mode=$BootstrapMode profile=$BootstrapProfile, chezmo
 foreach ($item in $foundation) { Write-Output "  foundation: $($item.Name) $($item.Commit), streamed into target ext4" }
 Write-Output "  bootstrap sources committed: $bootstrapSourcesClean"
 Write-Output '  host-wide WSL integration: disabled'
-Write-Output '  secrets: not copied; use Copy-WslAkSecrets.ps1 only after this build passes'
+Write-Output '  secrets: not copied; populate AK credentials separately after this build passes'
 if ($ResumeExisting) {
     Write-Output '  failure behavior: preserve the adopted distribution and install path for diagnosis'
 }

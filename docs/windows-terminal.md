@@ -25,7 +25,6 @@ This disables inline Kitty rendering in native Herdr, not Pi image attachments. 
 
 ```text
 scripts/configure-windows-terminal.ps1        portable profile policy and atomic settings mutation
-AppData/Local/Microsoft/Windows Terminal/     Debian4 generated-profile fragment override
 AppData/Local/dotfiles/icons/                 stable custom profile icons (see icons/README.md)
 run_onchange_after_50-windows-terminal.*      opt-in chezmoi hook (DOTFILES_APPLY_WSL_INTEGRATION=1)
 tests/windows-terminal/                       non-live fixtures and regression tests

@@ -91,3 +91,32 @@ test('Linux does not manage the native Windows Herdr config', (t) => {
   assert.ok(files.includes('.config/herdr/config.toml'));
   assert.ok(!files.includes(relativeTarget));
 });
+
+test('Windows excludes Linux-only dotfiles and source-only icon assets', (t) => {
+  const f = fixture(t, 'windows');
+  const result = f.chezmoi(['managed', '--include=files']);
+  assert.equal(result.status, 0, result.stderr);
+  const files = result.stdout.replaceAll('\\', '/').split(/\r?\n/);
+  for (const expected of [
+    'AppData/Roaming/herdr/config.toml',
+    'AppData/Local/dotfiles/icons/debian-official-swirl.png',
+    'AppData/Local/dotfiles/icons/herdr-logo.png',
+    'AppData/Roaming/helix/languages.toml',
+  ]) {
+    assert.ok(files.includes(expected), `expected Windows to manage ${expected}`);
+  }
+  for (const excluded of [
+    '.bashrc',
+    '.bashrc_custom',
+    '.bashrc_debian',
+    '.tmux.conf',
+    '.config/herdr/config.toml',
+    '.gnupg/gpg-agent.conf',
+    '.local/lib/credential-login.sh',
+    '.local/bin/winapp',
+    'AppData/Local/dotfiles/icons/README.md',
+    'AppData/Local/dotfiles/icons/openlogo-nd.svg',
+  ]) {
+    assert.ok(!files.includes(excluded), `expected Windows to ignore ${excluded}`);
+  }
+});

@@ -1,19 +1,14 @@
 # WSL backup and recovery status
 
-[Open tasks](TASKS.md) tracks remaining work. The [reconciliation plan](../../docs/DEBIAN4-PLAN.md) and [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md) define the approval and recovery boundaries.
+[Open tasks](TASKS.md) tracks remaining work. The [backup contract](../../docs/DEBIAN4-BACKUP-CONTRACT.md) defines the approval and recovery boundaries.
 
 ## Backup maintenance validation — 29 November 2026
 
-**The source-measurement retry and read-only Windows export status passed fixture validation. Neither was deployed as part of this work.** The tested snapshot combined the backup changes through `f10ae1f` with the test changes published in `069191b` and `4503f63`. The published backup scripts and fixtures were compared with that snapshot and matched.
+**The Linux source-measurement retry passed fixture validation and was not deployed as part of this work.** The tested snapshot combined the backup changes through `f10ae1f` with the test changes published in `069191b` and `4503f63`.
 
 | Check | Result |
 |---|---|
-| Ordinary fast suite | Passed, including setup/CLI, 107 source-measurement assertions, 55 consent assertions, and 125 Windows status assertions |
-| Targeted consent mutations | All seven injected faults failed at their original named assertions |
-| Shadow scheduling | 32 ordinary assertions passed; 38 passed with its six mutation trials enabled |
-| PowerShell lint | PSScriptAnalyzer 1.25.0 reported no findings in 26 files |
-
-Earlier consent trials hit a 30-second child-process deadline before reaching their expected assertions. The revised tests run each mutation against its relevant scenario and launch Windows fixtures from Windows temporary storage. The deadline is unchanged: a timeout is a test failure, not a successful mutation check. The pass does not establish that the intermittent slowdown can never recur. See [test lanes](TESTING.md#test-lanes) for the commands. Privileged integration was not run.
+| Ordinary fast suite | Passed, including setup/CLI and 107 source-measurement assertions |
 
 ## Source measurement and retention
 

@@ -1,1 +1,33 @@
-{{- template "gitconfig" . -}}
+[user]
+	name = Jack Chidley
+	email = 7399749+jchidley@users.noreply.github.com
+[core]
+	autocrlf = input
+	pager = delta
+{{- if eq .chezmoi.os "windows" }}
+	sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
+{{- end }}
+[init]
+	defaultBranch = main
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	side-by-side = true
+	line-numbers = true
+	syntax-theme = gruvbox-dark
+[pull]
+	rebase = true
+[merge]
+	conflictStyle = zdiff3
+{{- if eq .chezmoi.os "windows" }}
+[credential "helperselector"]
+	selected = manager
+{{- else if eq .chezmoi.osRelease.id "debian" }}
+[credential "https://github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential
+{{- end }}

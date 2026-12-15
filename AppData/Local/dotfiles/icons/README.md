@@ -1,8 +1,13 @@
-# Debian Terminal icon
+# Windows Terminal profile icons
 
-`debian-official-swirl.png` is the exact 32×32 transparent icon originally used for Debian2. It is preserved here independently of any WSL installation directory. The old `C:\WSL\Debian2` copy disappeared when that test distro was removed.
+This directory stores the custom profile icons referenced by [`scripts/configure-windows-terminal.ps1`](../../../../scripts/configure-windows-terminal.ps1):
 
-## Attribution and license
+- `debian-official-swirl.png`: 32×32 transparent Debian swirl icon for the managed Debian WSL profile.
+- `herdr-logo.png`: Herdr icon for the managed `herdr` profile.
+
+On Windows, chezmoi deploys the PNG assets to `%LOCALAPPDATA%\dotfiles\icons`. They are excluded from Linux deployment by `.chezmoiignore`, and this `README.md` and `openlogo-nd.svg` are source-only files excluded from deployment on all platforms.
+
+## Debian icon attribution and license
 
 Debian Open Use Logo (no-wordmark red swirl), Copyright © 1999 Software in the Public Interest, Inc.
 
@@ -12,8 +17,6 @@ Debian Open Use Logo (no-wordmark red swirl), Copyright © 1999 Software in the 
 - The PNG transformation only scales and centers the logo on a transparent square with padding. It does not imply Debian endorsement.
 
 ## Reproduction and identity
-
-The source and recipe were recovered from Pi session `01a06952-745b-76a3-a17c-66424d55d8a6`, which created the icon on 4 September 2026. On 5 September the official SVG was downloaded again, checked against that recorded source hash, rendered with the same recipe, and matched the historical PNG hash exactly. The PNG was also visually inspected.
 
 | File | SHA-256 |
 |---|---|
@@ -27,5 +30,3 @@ Render with `@resvg/resvg-js` 2.6.2 and its matching platform binding. Base64-en
 ```
 
 Use `new Resvg(wrapper, { background: 'rgba(0,0,0,0)' }).render().asPng()` and verify the output hash. No renderer dependency is needed to use the retained PNG.
-
-On Windows, these assets deploy through chezmoi to `%LOCALAPPDATA%\dotfiles\icons`. They are excluded from Linux home deployment by the existing `AppData` ignore rule. The Debian4 Terminal fragment references that stable Windows path, not a distro's VHDX directory.

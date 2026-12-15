@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 
 const launcher = resolve(import.meta.dirname, "../dot_local/bin/executable_herdr-helix");
+const isLinux = process.platform === "linux";
 
 function writeCommand(directory, name, body) {
   const file = join(directory, name);
@@ -50,7 +51,7 @@ function callLines(context) {
     : [];
 }
 
-test("stdin requires an explicit valid extension and rejects empty input before Herdr calls", async (t) => {
+test("stdin requires an explicit valid extension and rejects empty input before Herdr calls", { skip: !isLinux }, async (t) => {
   await t.test("missing extension", () => {
     const context = fixture();
     try {
@@ -88,7 +89,7 @@ test("stdin requires an explicit valid extension and rejects empty input before 
   });
 });
 
-test("stdin uses the declared extension without inspecting content", () => {
+test("stdin uses the declared extension without inspecting content", { skip: !isLinux }, () => {
   const context = fixture();
   let snapshot;
   try {
@@ -109,7 +110,7 @@ test("stdin uses the declared extension without inspecting content", () => {
   }
 });
 
-test("command and open normalize Helix with Escape before command text and Enter", async (t) => {
+test("command and open normalize Helix with Escape before command text and Enter", { skip: !isLinux }, async (t) => {
   await t.test("command", () => {
     const context = fixture();
     try {

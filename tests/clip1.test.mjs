@@ -12,24 +12,18 @@ const psClip1Script = path.join(repositoryRoot, 'dot_local/bin/clip1.ps1');
 const psC1Script = path.join(repositoryRoot, 'dot_local/bin/c1.ps1');
 const isLinux = process.platform === 'linux';
 
-function renderIgnoreForOs(source, operatingSystem) {
-  const included = [true];
-  const output = [];
-  for (const line of source.split('\n')) {
-    const cleanLine = line.replace(/\r$/, '');
-    const condition = cleanLine.match(/^\{\{ if (eq|ne) \.chezmoi\.os "([^"]+)" \}\}$/);
-    if (condition) {
-      const matches = operatingSystem === condition[2];
-      included.push(included.at(-1) && (condition[1] === 'eq' ? matches : !matches));
-    } else if (cleanLine === '{{ end }}') {
-      assert.ok(included.length > 1, 'unexpected template end');
-      included.pop();
-    } else if (included.at(-1)) {
-      output.push(cleanLine);
-    }
-  }
-  assert.equal(included.length, 1, 'unterminated template condition');
-  return output;
+function renderIgnoreForOs(operatingSystem, t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clip1-ignore-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const config = path.join(root, 'chezmoi.toml');
+  fs.writeFileSync(config, '');
+  const result = spawnSync('chezmoi', [
+    'execute-template', '--config', config,
+    '--override-data', JSON.stringify({ chezmoi: { os: operatingSystem } }),
+    '--file', path.join(repositoryRoot, '.chezmoiignore'),
+  ], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.split(/\r?\n/).filter((line) => line && !line.startsWith('#'));
 }
 
 function writeExecutable(filePath, content) {
@@ -108,7 +102,7 @@ function runBashClip1(context, args, { input = undefined, envOverrides = {} } = 
 }
 
 function runPwsh(args, { input = undefined } = {}) {
-  const pwsh = process.platform === 'win32' ? 'pwsh.exe' : 'pwsh.exe';
+  const pwsh = 'pwsh.exe';
   return spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-NonInteractive', ...args], {
     encoding: 'utf8',
     input,
@@ -122,12 +116,11 @@ function toWindowsPath(p) {
   return converted.stdout.trim();
 }
 
-test('symlink_c1 targets clip1 and chezmoiignore gates clip1/c1 per OS', () => {
+test('symlink_c1 targets clip1 and chezmoiignore gates clip1/c1 per OS', (t) => {
   assert.equal(fs.readFileSync(c1Symlink, 'utf8').trim(), 'clip1');
 
-  const source = fs.readFileSync(path.join(repositoryRoot, '.chezmoiignore'), 'utf8');
-  const linux = renderIgnoreForOs(source, 'linux');
-  const windows = renderIgnoreForOs(source, 'windows');
+  const linux = renderIgnoreForOs('linux', t);
+  const windows = renderIgnoreForOs('windows', t);
   const targets = [
     '.local/bin/clip1',
     '.local/bin/c1',
@@ -212,9 +205,10 @@ test('Bash clip1 rejects empty input without clobbering the clipboard', { skip: 
   }
 });
 
-test('PowerShell 7 clip1.ps1 and c1.ps1 parse and flatten identically', () => {
+test('PowerShell 7 clip1.ps1 and c1.ps1 parse and flatten identically', (t) => {
   const psCheck = runPwsh(['-Command', '$PSVersionTable.PSVersion.Major']);
   if (psCheck.status !== 0) {
+    t.skip('pwsh.exe unavailable');
     return;
   }
 

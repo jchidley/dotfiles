@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const launcher = resolve(import.meta.dirname, '../dot_local/bin/executable_jpi');
+const isLinux = process.platform === 'linux';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'jpi-'));
@@ -35,7 +36,7 @@ function output(result) {
   return JSON.parse(result.stdout);
 }
 
-test('delegates literal arguments and preserves cwd and environment', (t) => {
+test('delegates literal arguments and preserves cwd and environment', { skip: !isLinux }, (t) => {
   const { root, run } = fixture(t);
   for (const args of [[], ['--print', 'a b', '', '*', 'quote"', '--help']]) {
     assert.deepEqual(output(run(args)), {
@@ -44,19 +45,19 @@ test('delegates literal arguments and preserves cwd and environment', (t) => {
   }
 });
 
-test('--no-env is forwarded untouched for pi-test.sh to handle', (t) => {
+test('--no-env is forwarded untouched for pi-test.sh to handle', { skip: !isLinux }, (t) => {
   const { run } = fixture(t);
   const args = ['--print', '--no-env', 'hello world', '--no-env'];
   assert.deepEqual(output(run(args)).args, args);
   assert.equal(output(run(args)).openai, 'fake-openai');
 });
 
-test('propagates the development launcher exit status', (t) => {
+test('propagates the development launcher exit status', { skip: !isLinux }, (t) => {
   const { run } = fixture(t);
   assert.equal(run([], { PI_TEST_EXIT: '23' }).status, 23);
 });
 
-test('missing launcher fails with an actionable error', (t) => {
+test('missing launcher fails with an actionable error', { skip: !isLinux }, (t) => {
   const { root, run } = fixture(t);
   const home = join(root, 'missing');
   const result = run([], { HOME: home });

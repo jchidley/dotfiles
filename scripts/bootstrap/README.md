@@ -1,6 +1,6 @@
 # Debian bootstrap
 
-For current Debian4 operational state and remaining closeout work, follow the [Debian4 plan](../../docs/DEBIAN4-PLAN.md) and backup [status](../wsl-backup/STATUS.md). Debian4 was created from the official Debian WSL distribution with default user `jack`; the retained-builder default described below uses the earlier pinned rootfs and is **not** the Debian4 installation source.
+For current Debian4 backup status, see [../wsl-backup/STATUS.md](../wsl-backup/STATUS.md). Debian4 was created from the official Debian WSL distribution with default user `jack`; the retained-builder default described below uses the earlier pinned rootfs and is **not** the Debian4 installation source.
 
 `debian-bootstrap-safe.sh` rebuilds the declared WSL workspace without relying on tools, credentials, or shell state inherited from an older installation. It is repository-only code: chezmoi does not render it into `~/scripts`.
 
@@ -38,7 +38,7 @@ Rust development is included: Debian packages `rustup`, `build-essential`, and `
 Do not paste a multi-step root setup or clone an existing VHDX. From PowerShell 7 in this repository, preview the complete retained build:
 
 ```powershell
-./scripts/bootstrap/New-BootstrappedDebianWsl.ps1 -Distribution Debian3
+./scripts/bootstrap/New-BootstrappedDebianWsl.ps1 -Distribution DebianTest
 ```
 
 The default Debian 13.5 profile owns the verified local rootfs cache path, its SHA-256, and `C:\WSL\<distribution>`. Advanced callers may override all three explicitly.
@@ -102,12 +102,6 @@ Use only a new disposable install path and a distribution name beginning `Dotfil
 
 ## AK credential population is a separate migration
 
-The default interactive bootstrap creates and selects the fresh AK/GnuPG identity, but it never copies GPG private keys, encrypted AK service files, SSH keys, credentials, or history.
+The default interactive bootstrap creates and selects the fresh AK/GnuPG identity, but it never copies GPG private keys, encrypted AK service files, SSH keys, credentials, or history. Secret transfer is a separate operation and must never place plaintext in files, arguments, environment variables, logs, or agent output. Owner passphrase interaction remains private.
 
-For Debian4, the completed design used a **new passphrase-protected GPG identity created on Debian4**, followed by direct re-encryption of explicitly selected existing AK values from Debian-Recovered. Do not use `Copy-WslAkSecrets.ps1` to replay this migration: that helper copies the source identity and complete encrypted vault. The selected transfer, verification, recovery protection, and routing cutover are recorded complete; any later transfer is a new operation and must never place plaintext in files, arguments, environment variables, logs, or agent output. Owner passphrase interaction remains private.
-
-After target validation and explicit approval, the Windows wrapper and managed WSL configuration route to Debian4. `Set-WindowsAkRoute.ps1` remains the reviewed preview/`-Execute` mechanism for any later route change. Retired Debian-Backup was never an AK routing target.
-
-`Copy-WslAkSecrets.ps1` and `migrate-ak-secrets.sh` remain implementation/history for same-identity migrations and disposable testing. They are not the current Debian4 migration path.
-
-The legacy one-pass bootstrap remains historical evidence under `docs/archive/bootstrap/`; it is not an operational fallback.
+`Set-WindowsAkRoute.ps1` remains the reviewed preview/`-Execute` mechanism for any later Windows AK route change.

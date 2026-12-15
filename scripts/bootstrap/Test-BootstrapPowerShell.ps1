@@ -31,7 +31,7 @@ try {
         throw 'Retained-distro builder preview contract failed.'
     }
 
-    foreach ($launcher in @('New-BootstrappedDebianWsl.ps1', 'Copy-WslAkSecrets.ps1')) {
+    foreach ($launcher in @('New-BootstrappedDebianWsl.ps1')) {
         $launcherText = Get-Content -LiteralPath (Join-Path $PSScriptRoot $launcher) -Raw
         if ($launcherText -match 'Get-Command\s+wsl\.exe') {
             throw "$launcher uses ambiguous Get-Command resolution for wsl.exe."
@@ -55,11 +55,6 @@ try {
         }
     }
 
-    $copyScript = Join-Path $PSScriptRoot 'Copy-WslAkSecrets.ps1'
-    $copyPreview = & $copyScript -SourceDistribution Source -SourceUser jack -TargetDistribution Target -TargetUser jack | Out-String
-    if ($copyPreview -notmatch 'Preview only' -or $copyPreview -notmatch 'no archive is written to Windows') {
-        throw 'Secret-copy preview contract failed.'
-    }
     Write-Output 'Bootstrap PowerShell preview and route tests passed.'
 }
 finally {

@@ -64,16 +64,63 @@ else
 fi
 
 # --- /etc/wsl.conf (Linux side) ---
-# Ensure interop is enabled; let WSL auto-generate resolv.conf (dnsTunneling handles DNS)
-DESIRED=$(cat << 'EOF'
-[interop]
-enabled=true
-appendWindowsPath=true
-EOF
-)
+# Ensure [interop] enables interop and Windows PATH without clobbering other
+# sections such as [user] or [boot]; let WSL auto-generate resolv.conf.
+wsl_conf_merge() {
+    awk '
+    function flush_interop() {
+        if (!wrote_enabled) print "enabled=true"
+        if (!wrote_append) print "appendWindowsPath=true"
+    }
+    /^[ \t]*\[/ {
+        if (in_interop) flush_interop()
+        in_interop = ($0 ~ /^[ \t]*\[interop\][ \t]*$/)
+        if (in_interop) {
+            saw_interop = 1
+            wrote_enabled = 0
+            wrote_append = 0
+        }
+        print
+        prev_blank = 0
+        next
+    }
+    in_interop && /^[ \t]*enabled[ \t]*=/ {
+        print "enabled=true"
+        wrote_enabled = 1
+        prev_blank = 0
+        next
+    }
+    in_interop && /^[ \t]*appendWindowsPath[ \t]*=/ {
+        print "appendWindowsPath=true"
+        wrote_append = 1
+        prev_blank = 0
+        next
+    }
+    {
+        print
+        prev_blank = ($0 ~ /^[ \t]*$/)
+    }
+    END {
+        if (in_interop) {
+            flush_interop()
+        } else if (!saw_interop) {
+            if (NR > 0 && !prev_blank) print ""
+            print "[interop]"
+            print "enabled=true"
+            print "appendWindowsPath=true"
+        }
+    }
+    '
+}
 
-if [ "$(cat /etc/wsl.conf 2>/dev/null)" != "$DESIRED" ]; then
-    echo "$DESIRED" | sudo tee /etc/wsl.conf > /dev/null
+CURRENT=""
+if [ -r /etc/wsl.conf ]; then
+    CURRENT=$(cat /etc/wsl.conf)
+fi
+DESIRED=$(printf '%s' "$CURRENT" | wsl_conf_merge)
+
+if [ "$CURRENT" != "$DESIRED" ]; then
+    printf '%s\n' "$DESIRED" | sudo tee /etc/wsl.conf > /dev/null
     echo "Updated /etc/wsl.conf"
 else
     echo "/etc/wsl.conf already correct"

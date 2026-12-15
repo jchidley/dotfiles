@@ -4,6 +4,8 @@ Documents
 ./ps_shell_hints
 .config/chezmoi/chezmoi.toml
 .config/starship.toml
+.local/bin/clip1.ps1
+.local/bin/c1.ps1
 {{ end }}
 {{ if eq .chezmoi.os "windows" }}
 # Windows reserved device names (cause "unsupported file type" errors)
@@ -12,21 +14,24 @@ con
 aux
 prn
 {{ end }}
-{{ if and (ne .chezmoi.os "linux") (ne .chezmoi.os "windows") }}
-./bash_shell_hints
-{{ end }}
 {{ if ne .chezmoi.os "linux" }}
+.bashrc
+.bashrc_custom
+./bash_shell_hints
+.tmux.conf
 .config/helix
-.local/bin/pi-session-history
-.local/bin/psh
+.config/herdr
+.gnupg
+.local/lib
+.local/bin/jpi
+.local/bin/jpimin
+.local/bin/pimin
+.local/bin/herdr-helix
+.local/bin/hh
+.local/bin/web-search
+.local/bin/winapp
 .local/bin/clip1
 .local/bin/c1
-{{ end }}
-{{ if ne .chezmoi.os "windows" }}
-.local/bin/pi-session-history.ps1
-.local/bin/psh.ps1
-.local/bin/clip1.ps1
-.local/bin/c1.ps1
 {{ end }}
 
 # Repository-only programs and documentation (not rendered home state)
@@ -35,18 +40,12 @@ scripts/
 docs/
 tests/
 ./README.md
-./HANDOFF.md
-./CLAUDE_COMMANDS_LOG.md
-PROJECT_WISDOM.md
-sessions/
+AppData/Local/dotfiles/icons/README.md
+AppData/Local/dotfiles/icons/openlogo-nd.svg
 
 # License and legal files
 ./LICENSE
 ./NOTICE
-
-# OpenCode runtime data (if run from this directory)
-.opencode/
-.opencode.json
 
 # Claude Code runtime data (when running from this directory)
 # Allow managing .claude config but ignore runtime data

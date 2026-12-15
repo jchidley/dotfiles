@@ -242,8 +242,6 @@ bash "$SCRIPT_DIR/setup-rust.sh"
 
 RESTIC_HOME_INSTALLER="$SCRIPT_DIR/../wsl-backup/home/install.sh"
 [[ ! -x "$RESTIC_HOME_INSTALLER" ]] || run "$RESTIC_HOME_INSTALLER"
-WSL_SYSTEM_BACKUP_INSTALLER="$SCRIPT_DIR/../wsl-backup/system/install.sh"
-[[ ! -x "$WSL_SYSTEM_BACKUP_INSTALLER" ]] || run "$WSL_SYSTEM_BACKUP_INSTALLER"
 
 echo "==> Repository manifest: profile=$BOOTSTRAP_PROFILE groups=$BOOTSTRAP_GROUPS"
 while IFS=$'\t' read -r group _kind repository destination profiles extra; do

@@ -90,22 +90,7 @@ The selected freshness limit is `MAX_SNAPSHOT_AGE_SECONDS=10800` (3 hours). The 
 
 A timer drop-in that clears monotonic expressions with an empty `OnBootSec=` or `OnUnitActiveSec=` must restate **both** `OnBootSec=2min` and `OnUnitActiveSec=2h`: systemd clears the entire monotonic timer list, not just that directive's entries. Verify the effective timer after reconciling an override; updating the base unit does not remove existing drop-ins.
 
-`setup.sh` installs the units but never enables the timer. [`MIGRATION.md`](MIGRATION.md) owns the explicit inventory, Linux preflight, cutover, rollback, observation, and later deletion procedure. Windows integration remains limited to whole-system export and future visible-consent/power boundaries.
-
-### Historical Windows task set
-
-The 5 September inspection found no legacy Windows tasks and verified Debian3's enabled timer and Debian-Recovered's disabled timer. [`../STATUS.md`](../STATUS.md) owns the timestamped evidence. The retained migration fixtures and rollback helpers refer to this historical task set:
-
-- `WSL Home Restic - Backup`;
-- `WSL Home Restic - Monitor`;
-- `WSL Home Restic - Retention`;
-- `WSL Home Restic - Prune`;
-- `WSL Home Restic - Check`;
-- `WSL Home Restic - Read Data Check`.
-
-Those legacy definitions invoke `wsl.exe -d Debian-Recovered` and can restart it. Do not recreate them or replay the retired migration. If migrating a different installation where they still exist, preserve exact definitions, disable before deleting, and require the observation gate in `MIGRATION.md`. Current absence alone does not prove how the historical deletion gate was satisfied.
-
-Prune and full-data-check scheduling remain pending the Linux-origin request/Windows-visible-consent bridge. The Linux timer does not run either operation automatically.
+`setup.sh` installs the units without enabling the timer. Windows integration remains limited to whole-system export and future visible-consent/power boundaries. Prune and full-data-check scheduling are not run automatically by the Linux timer.
 
 ## Tests
 

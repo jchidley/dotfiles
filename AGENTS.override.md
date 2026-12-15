@@ -17,7 +17,6 @@ Run the smallest test that covers the changed paths. Use mutation tests as targe
 | Directly affected WSL backup behavior | Run its test under `scripts/wsl-backup/` |
 | WSL backup subsystem-wide gate | `bash scripts/wsl-backup/test-all fast` (from WSL) |
 | WSL backup integration (requires approval: uses sudo and may query production status) | `bash scripts/wsl-backup/test-all integration` (from WSL) |
-| WSL backup PowerShell lint | Use the component fast lane when subsystem-wide lint is warranted; it runs pinned PSScriptAnalyzer 1.25.0 |
 
 ### OS ownership boundary
 

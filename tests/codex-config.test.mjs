@@ -7,11 +7,11 @@ import test from 'node:test';
 
 const template = resolve(import.meta.dirname, '../dot_codex/private_config.toml.tmpl');
 
-function parseTomlViaPython(tomlText) {
-  const result = spawnSync('python3', ['-c', 'import json, sys, tomllib; print(json.dumps(tomllib.loads(sys.stdin.read())))'], {
-    input: tomlText,
-    encoding: 'utf8',
-  });
+function parseToml(config, tomlText) {
+  const result = spawnSync('chezmoi', [
+    'execute-template', '--config', config,
+    '--with-stdin', '{{ .chezmoi.stdin | fromToml | toJson }}',
+  ], { input: tomlText, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
@@ -20,9 +20,11 @@ for (const os of ['linux', 'windows']) {
   test(`Codex config renders on ${os} and preserves machine-local trust, TUI, and hook state`, (t) => {
     const home = mkdtempSync(join(tmpdir(), 'codex-config-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
+    const config = join(home, 'empty-chezmoi.toml');
+    writeFileSync(config, '');
 
     function renderRaw() {
-      const result = spawnSync('chezmoi', ['execute-template', '--file', template,
+      const result = spawnSync('chezmoi', ['execute-template', '--config', config, '--file', template,
         '--override-data', JSON.stringify({ chezmoi: { os, homeDir: home } })],
         { encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr);
@@ -30,7 +32,7 @@ for (const os of ['linux', 'windows']) {
     }
 
     const freshRaw = renderRaw();
-    const fresh = parseTomlViaPython(freshRaw);
+    const fresh = parseToml(config, freshRaw);
     assert.deepEqual(fresh, {
       model: 'gpt-6.2-sol',
       model_reasoning_effort: 'high',
@@ -65,7 +67,7 @@ for (const os of ['linux', 'windows']) {
     ].join('\n'));
 
     const reconciledRaw = renderRaw();
-    const reconciled = parseTomlViaPython(reconciledRaw);
+    const reconciled = parseToml(config, reconciledRaw);
     assert.deepEqual(reconciled, {
       model: 'gpt-6.2-sol',
       model_reasoning_effort: 'high',

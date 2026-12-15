@@ -15,29 +15,11 @@ path_prepend() {
   export PATH=$next
 }
 
-path_append() {
-  [ -d "$1" ] || return 0
-  case ":$PATH:" in
-    *":$1:"*) ;;
-    *) PATH="${PATH:+$PATH:}$1" ;;
-  esac
-}
-
-{{ if eq .chezmoi.os "windows" }}
-
-# Native Windows rg needs a Windows config path. Git Bash turns // into /.
-export RIPGREP_CONFIG_PATH="$USERPROFILE/.ripgreprc"
-alias rg='rg --path-separator=//'
-
-# keep user-local tools available on Windows shells too
-path_prepend "$HOME/.local/bin"
-
-{{ else }}
-
 export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
+{{ if eq .chezmoi.os "linux" }}
 {{ if eq .chezmoi.osRelease.id "debian" }}
-{{ include "dot_bashrc_debian" }}
+{{ template "bashrc_debian" . }}
 {{ end }}
 {{ end }}
 

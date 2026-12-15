@@ -19,7 +19,7 @@ Choose isolation at launch. A local-only agent can edit, diff and commit without
 
 - `dot_bashrc.tmpl` supplies the standard Bash entrypoint and loads `~/.bashrc_custom`; it no longer embeds a duplicate custom configuration.
 - `dot_bashrc_custom` checks the shared credential window and initializes cached-only direnv exports.
-- `scripts/configure-windows-terminal.ps1` manages Debian4's explicit login-Bash launch without imposing Bash on other distros such as Alpine.
+- `scripts/configure-windows-terminal.ps1` manages the configured Debian WSL distro's explicit login-Bash launch without imposing Bash on other distros such as Alpine.
 - `dot_local/lib/credential-login.sh` owns prompt eligibility, serialization and the fixed deadline.
 - `dot_local/lib/credential-agent.sh` owns the persistent OpenSSH agent and key loading.
 - AK's `bin/ak` permits pinentry only for the coordinator's explicit `AK_INTERACTIVE_UNLOCK=1` opt-in with a usable terminal. Other `get` calls fail promptly if locked.
@@ -56,15 +56,3 @@ bash scripts/bootstrap/test-bootstrap.sh
 The suite checks PTY visibility, fixed/remaining SSH lifetime, expiry, failed unlock and concurrent logins. A real-agent fixture uses its own GPG keyring, SSH key, synthetic pinentry and five-second cache. It never clears the operator's agent. Production cold-start and visible passphrase entry still require owner observation; the tests do not shut down WSL.
 
 Apply only the reviewed Bash, credential helper and PowerShell profile targets through chezmoi. A source-file edit is not evidence of deployment. Do not run a blanket apply to pick up unrelated pending backup work.
-
-## Historical deployment evidence — 8 September 2026 (before non-login shell support)
-
-Login-only follow-up: Debian4's Windows Terminal command is now `wsl.exe -d Debian4 -u jack --exec bash --login`. Automatic entry excludes SSH sessions and non-login shells; `credential-unlock` remains available there explicitly. Targeted chezmoi apply updated only the custom settings and login helper. The current agents/session deadline were not reset. Rollback is under `~/.local/state/credential-login-fix/login-only.V5T4Bv`; the Windows settings backup is under `%LOCALAPPDATA%/CredentialLoginFix`. Windows and Debian4 chezmoi sources were synchronized for the startup change.
-
-The expanded credential suite, real-agent expiry fixture, bootstrap suite and Windows Terminal tests passed. ShellCheck and `git diff --check` passed. PSScriptAnalyzer reported the same nine pre-existing warnings on both the committed Terminal helper/tests and the changed versions; no clean-lint claim is made for those files.
-
-The targeted startup files and AK cached-only policy were applied in Debian4. Deployed custom settings, login helper and AK executable were independently hashed; `.bashrc` matches its current chezmoi rendering. Rollback files are retained at `/home/jack/.local/state/credential-login-fix/rollback.S7d3H2`.
-
-The previously identified hidden direnv chain was cancelled after ancestry checks, without stopping WSL or disabling SSH loading. Running the deployed `.bashrc` under a hidden-style `TERM=dumb` PTY returned successfully; no pending GPG/pinentry processes remained at that check.
-
-The complete credential-agent suite, bootstrap suite, focused ShellCheck and both repository diff checks passed. The canonical backup fast gate also passed, with log `/var/tmp/credential-login-fast.V7Bwxt.log`. Real owner passphrase entry in a new visible terminal and a full WSL cold start have not been observed after deployment. No backup credential deployment, plaintext-password removal or backup capture was performed as part of this startup fix.

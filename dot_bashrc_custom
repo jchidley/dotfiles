@@ -54,20 +54,22 @@ fi
 
 [ -t 1 ] && command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
 
-_mcfly_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mcfly"
-mkdir -p "$_mcfly_data_dir"
-chmod 700 "$_mcfly_data_dir" 2>/dev/null || true
-[ ! -f "$_mcfly_data_dir/history.db" ] || chmod 600 "$_mcfly_data_dir/history.db" 2>/dev/null || true
 if [[ ! -e ${HISTFILE:-$HOME/.bash_history} ]]; then
   install -m 0600 /dev/null "${HISTFILE:-$HOME/.bash_history}"
 fi
-unset _mcfly_data_dir
 
-export MCFLY_RESULTS=60
-if [ -t 1 ] && command -v mcfly >/dev/null 2>&1; then
-  eval "$(mcfly init bash)"
-  HISTCONTROL=
-  HISTIGNORE=
+if command -v mcfly >/dev/null 2>&1; then
+  _mcfly_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mcfly"
+  mkdir -p "$_mcfly_data_dir"
+  chmod 700 "$_mcfly_data_dir" 2>/dev/null || true
+  [ ! -f "$_mcfly_data_dir/history.db" ] || chmod 600 "$_mcfly_data_dir/history.db" 2>/dev/null || true
+  unset _mcfly_data_dir
+  export MCFLY_RESULTS=60
+  if [ -t 1 ]; then
+    eval "$(mcfly init bash)"
+    HISTCONTROL=
+    HISTIGNORE=
+  fi
 else
   _history_sync() {
     local previous_status=$?
@@ -131,6 +133,7 @@ scratch="$HOME/tmp"
 if [[ "$PWD" == "$HOME" ]]; then
   cd "$scratch"
 fi
+unset scratch
 
 if declare -F credential_login_visible >/dev/null && credential_login_visible && command -v direnv >/dev/null 2>&1; then
   eval "$(direnv hook bash)"

@@ -19,8 +19,6 @@ The managed `dot_config/chezmoi/chezmoi.toml` is Windows-only (`.chezmoiignore` 
 
 Chezmoi 2.69.4's `doctor` reports that managed config as a suspicious entry because its filename is `chezmoi.toml`, not because it interprets `sourceDir` as incorrect. Verified against upstream [`IsSuspiciousSourceDirEntry` and `knownTargetFiles`](https://github.com/twpayne/chezmoi/blob/v2.69.4/internal/chezmoi/chezmoi.go) and the [doctor walker](https://github.com/twpayne/chezmoi/blob/v2.69.4/internal/cmd/doctorcmd.go). This is an understood warning for intentionally managing the Windows config; do not suppress it by reverting the correct source selection.
 
-The older Windows `~/.local/share/chezmoi/` checkout is not the active source. Review on 9 September 2026 found its HEAD was an ancestor of the canonical checkout and all ten modified/untracked files matched canonical files byte-for-byte. Preserve it until a separately approved retirement; do not select it by removing Windows's deployed `sourceDir` setting.
-
 ## Explicit location exceptions
 
 These are retained in place because a cosmetic move is not worth breaking deployments, services, large data/build trees, or established references:

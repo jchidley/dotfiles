@@ -51,7 +51,7 @@ chezmoi apply -v
 # Edit a managed file in the source tree
 chezmoi edit ~/.bashrc_custom
 
-# Opt into host-wide WSL and Windows Terminal integration hooks (WSL only)
+# Opt into host-wide WSL and Windows Terminal integration hooks (WSL and Windows)
 DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
 ```
 
@@ -60,10 +60,10 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 ## Configuration, Effects, and Limitations
 
 - **Managed by chezmoi**:
-  - **Shell & tools**: `~/.bashrc`, `~/.bashrc_debian`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, plus Windows PowerShell 7 profiles under `Documents/PowerShell/`.
+  - **Shell & tools**: `~/.bashrc`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, plus Windows PowerShell 7 profiles under `Documents/PowerShell/` and the Windows PowerShell 5.1 guard under `Documents/WindowsPowerShell/`.
   - **Editor & Git**: Helix (`~/.config/helix/`, Windows `AppData/Roaming/helix/`) and Git (`~/.gitconfig`, `~/.config/git/attributes`).
   - **SSH & credentials**: `~/.ssh/config`, `~/.gnupg/gpg-agent.conf`, `~/.config/ak/vault.conf`, and WSL credential-login helpers under `~/.local/lib/`.
-  - **Agents & Herdr**: `~/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `psh`/`pi-session-history`, `web-search`, `winapp`).
+  - **Agents & Herdr**: `~/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `web-search`, `winapp`).
 - **Intentionally unmanaged (per-client setup)**:
   - Secrets, GPG private keys, and agent auth files (`~/.ssh/id_ed25519`, `~/.pi/agent/auth.json`, `~/.codex/auth.json`, `~/.gemini/antigravity-cli/antigravity-oauth-token`).
   - Verified host trust (`~/.ssh/nuc-known_hosts`) and optional host overrides (`~/.ssh/local.conf`, `~/.ssh/nuc-names.conf`).
@@ -90,6 +90,11 @@ Run the checks that cover your change (see [AGENTS.override.md](AGENTS.override.
 ```bash
 bash scripts/bootstrap/test-bootstrap.sh
 node --test tests/*.test.mjs
+bash tests/winapp/test.sh
+bash tests/credential-agent/run.sh
+bash tests/powershell-ak/run.sh
+bash tests/windows-terminal/run.sh
+bash scripts/wsl-backup/test-all fast
 ```
 
 ## Status and Licence

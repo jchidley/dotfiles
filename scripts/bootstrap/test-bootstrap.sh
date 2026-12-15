@@ -3,7 +3,6 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bootstrap="$root/debian-bootstrap-safe.sh"
-secret_helper="$root/migrate-ak-secrets.sh"
 bash_custom="$root/../../dot_bashrc_custom"
 web_search="$root/../../dot_local/bin/executable_web-search"
 herdr_helix="$root/../../dot_local/bin/executable_herdr-helix"
@@ -12,9 +11,9 @@ template="$root/../../run_onchange_after_20-wsl-config.sh.tmpl"
 terminal_linux_template="$root/../../run_onchange_after_50-windows-terminal.sh.tmpl"
 terminal_windows_template="$root/../../run_onchange_after_50-windows-terminal.ps1.tmpl"
 
-bash -n "$bootstrap" "$secret_helper" "$bash_custom" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
+bash -n "$bootstrap" "$bash_custom" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x "$bootstrap" "$secret_helper" "$herdr_helix" "$root/setup-rust.sh"
+  shellcheck -x "$bootstrap" "$herdr_helix" "$root/setup-rust.sh"
 fi
 
 ! grep -q 'releases/latest' "$bootstrap"
@@ -161,7 +160,6 @@ mkdir -p "$shell_home"
   HISTFILE="$shell_home/.bash_history"
   export XDG_DATA_HOME="$shell_home/.local/share"
   path_prepend() { :; }
-  path_append() { :; }
   # shellcheck source=../../dot_bashrc_custom
   source "$bash_custom"
 )
@@ -173,45 +171,28 @@ printf 'retained-history\n' >"$shell_home/.bash_history"
   HISTFILE="$shell_home/.bash_history"
   export XDG_DATA_HOME="$shell_home/.local/share"
   path_prepend() { :; }
-  path_append() { :; }
   # shellcheck source=../../dot_bashrc_custom
   source "$bash_custom"
 )
 grep -qx 'retained-history' "$shell_home/.bash_history"
 grep -Fqx 'exec node "$HOME/git/agent-skills/skills/web-search/web-search.mjs" "$@"' "$web_search"
 
-# Exercise the secret-transfer allowlist and target backup without real secrets.
-mkdir -p "$tmp/bin" "$tmp/source/.gnupg/private-keys-v1.d" "$tmp/source/.config/ak" \
-  "$tmp/source/git/ak/secrets" "$tmp/target/.config/ak"
-printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/bin/gpg"
-# A temporary HOME alone does not isolate gpgconf from the live GPG agent.
-cat >"$tmp/bin/gpgconf" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$@" >>"$HOME/gpgconf.calls"
-EOF
-chmod 0755 "$tmp/bin/gpg" "$tmp/bin/gpgconf"
-printf key >"$tmp/source/.gnupg/private-keys-v1.d/test.key"
-printf 'wsl_distro=Source\n' >"$tmp/source/.config/ak/vault.conf"
-printf encrypted >"$tmp/source/git/ak/secrets/brave.gpg"
-printf key-id >"$tmp/source/git/ak/.gpg-key-id"
-printf old-route >"$tmp/target/.config/ak/vault.conf"
-PATH="$tmp/bin:$PATH" HOME="$tmp/source" bash "$secret_helper" export >"$tmp/transfer.tar"
-diff -u <(printf '%s\n' --kill gpg-agent) "$tmp/source/gpgconf.calls"
-PATH="$tmp/bin:$PATH" HOME="$tmp/target" AK_TARGET_DISTRIBUTION=Target bash "$secret_helper" import --execute <"$tmp/transfer.tar" >/dev/null
-[[ $(<"$tmp/target/git/ak/secrets/brave.gpg") == encrypted ]]
-[[ $(<"$tmp/target/git/ak/.gpg-key-id") == key-id ]]
-grep -qx 'wsl_distro=Target' "$tmp/target/.config/ak/vault.conf"
-if [[ $(uname -s) != MINGW* ]]; then
-  [[ $(stat -c %a "$tmp/target/.gnupg/private-keys-v1.d/test.key") == 600 ]]
-fi
-grep -R -q old-route "$tmp/target/.local/state/dotfiles-secret-migrations"/backup-*/home/.config/ak/vault.conf
-mkdir "$tmp/malicious"
-tar -xf "$tmp/transfer.tar" -C "$tmp/malicious"
-printf bad >"$tmp/malicious/not-allowed"
-tar -C "$tmp/malicious" -cf "$tmp/malicious.tar" .
-if PATH="$tmp/bin:$PATH" HOME="$tmp/target" AK_TARGET_DISTRIBUTION=Target bash "$secret_helper" import --execute <"$tmp/malicious.tar" >/dev/null 2>&1; then
-  echo 'Secret migration accepted a non-allowlisted archive member.' >&2
-  exit 1
+# Verify run_onchange_after_20-wsl-config.sh.tmpl renders valid Bash and preserves
+# existing [user]/[boot] sections when updating [interop] in /etc/wsl.conf.
+if command -v chezmoi >/dev/null 2>&1; then
+  rendered_wsl=$(DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi execute-template \
+    --override-data '{"chezmoi":{"os":"linux"}}' --file "$template")
+  bash -n <<<"$rendered_wsl"
+  awk_body=$(sed -n '/^wsl_conf_merge() {/,/^}/p' <<<"$rendered_wsl")
+  wsl_sample=$(printf '[user]\ndefault=jack\n\n[boot]\nsystemd=true\n')
+  merged_wsl=$(
+    eval "$awk_body"
+    wsl_conf_merge <<<"$wsl_sample"
+  )
+  grep -qx 'default=jack' <<<"$merged_wsl"
+  grep -qx 'systemd=true' <<<"$merged_wsl"
+  grep -qx 'enabled=true' <<<"$merged_wsl"
+  grep -qx 'appendWindowsPath=true' <<<"$merged_wsl"
 fi
 
-echo 'Bootstrap clean-home, secret migration, and static regression tests passed.'
+echo 'Bootstrap clean-home and static regression tests passed.'

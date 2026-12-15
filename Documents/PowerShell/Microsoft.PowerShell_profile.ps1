@@ -44,8 +44,6 @@ if (Test-Path "$env:LOCALAPPDATA\Android\Sdk") {
 
 $env:RIPGREP_CONFIG_PATH = "$env:USERPROFILE\.ripgreprc"
 
-Write-Host "get-content ~/ps_shell_hints"
-
 function Invoke-CachedInit([string]$Name, [scriptblock]$Generator) {
     $file = "$cacheDir\$Name.ps1"
 
@@ -89,6 +87,9 @@ if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
     (Test-AkInteractiveStartup ([Environment]::GetCommandLineArgs()))) {
     if ($Host.UI.SupportsVirtualTerminal -and (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) {
         Set-PSReadLineOption -PredictionSource History -PredictionViewStyle ListView
+    }
+    if (Test-Path -LiteralPath "$env:USERPROFILE\ps_shell_hints") {
+        Write-Host "get-content ~/ps_shell_hints"
     }
     Initialize-AkProfile
 }

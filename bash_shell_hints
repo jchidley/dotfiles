@@ -4,7 +4,7 @@ fd 'name' .                     # find files or directories
 z <directory words>              # jump to a known directory; zi lists matches
 cd ~/tmp                        # shell scratch directory
 # rg skips .git and OneDrive and stays on each search root's filesystem.
-# Start on the Linux filesystem in WSL; Windows Git Bash starts on Windows.
+# Start on the Linux filesystem in WSL.
 
 # Command history
 Ctrl-R                          # McFly list/search when installed
@@ -17,7 +17,6 @@ uvx <tool>                      # run a Python CLI tool
 
 # Git and credentials
 git remote -v                   # check whether this repo uses HTTPS or SSH
-# Windows Git Bash can use the Windows Git HTTPS helper.
 # The vault and the up-to-20h GPG/SSH unlock window live in Linux/WSL.
 # Expiry does not revoke API keys already inherited by running sessions or jobs.
 # A key already exported in Bash can remain there until direnv unloads it or you exit.
@@ -30,5 +29,5 @@ ak list                         # list vault services
 ak get <service>                # use inside a consuming command; don't print secrets
 
 # Clipboard and OS boundary
-c1 / c1 -n                      # WSL: flatten clipboard to one line (with/without spaces)
+c1 / c1 -n                      # flatten clipboard to one line (with/without spaces)
 wslpath 'C:\Users\jackc\Downloads' # WSL: Windows path -> Linux path

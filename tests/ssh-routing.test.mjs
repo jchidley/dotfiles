@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const sourcePath = new URL('../private_dot_ssh/private_config', import.meta.url).pathname;
+const sourcePath = fileURLToPath(new URL('../private_dot_ssh/private_config', import.meta.url));
 
 function config(path, host) {
   const result = spawnSync('ssh', ['-G', '-F', path, host], { encoding: 'utf8' });
@@ -91,8 +92,4 @@ test('Include ~/.ssh/nuc-names.conf is evaluated unconditionally for non-wykh32j
   const settings = config(path, 'other-nuc');
   assert.equal(settings.hostname, 'other-nuc.chidley.home');
   assert.equal(settings.stricthostkeychecking, 'true');
-});
-
-test('legacy proxy transport script is retired', () => {
-  assert.equal(existsSync(new URL('../private_dot_ssh/private_wykh32j-route.cjs', import.meta.url)), false);
 });
