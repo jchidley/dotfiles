@@ -1,30 +1,29 @@
 # shellcheck shell=bash
-# One visible WSL login owns GPG prompting and the SSH unlock deadline.
-# Source from .bashrc_custom; never from automation launchers.
 credential_login_visible() {
-    [[ -n ${WSL_DISTRO_NAME:-} && $- == *i* && -t 0 && -t 1 &&
+    [[ $OSTYPE == linux* && $- == *i* && -t 0 && -t 1 &&
        -n ${TERM:-} && $TERM != dumb ]]
 }
 
 credential_login_automatic() {
-    credential_login_visible && shopt -q login_shell &&
-        [[ -z ${SSH_CONNECTION:-} && -z ${SSH_TTY:-} ]]
+    credential_login_visible && [[ ${AK_PROFILE_REFRESH:-1} != 0 &&
+        -z ${SSH_CONNECTION:-} && -z ${SSH_TTY:-} ]]
 }
 
 credential-unlock() {
     if ! credential_login_visible; then
-        printf 'credential-unlock requires a visible interactive WSL terminal.\n' >&2
+        printf 'credential-unlock requires a visible interactive Linux terminal.\n' >&2
         return 1
     fi
+    unset DIRENV_WATCHES
     credential_login
 }
 
-# Explicitly start a fresh GPG and SSH window, including the session record.
 credential-reset() {
     if ! credential_login_visible; then
-        printf 'credential-reset requires a visible interactive WSL terminal.\n' >&2
+        printf 'credential-reset requires a visible interactive Linux terminal.\n' >&2
         return 1
     fi
+    unset DIRENV_WATCHES
     credential_login reset
 }
 
@@ -51,7 +50,6 @@ credential_login() {
         printf 'Another terminal is unlocking credentials; waiting for it (Ctrl-C to cancel).\n' >&2
         flock "$lock_fd" || { exec {lock_fd}>&-; return 1; }
     fi
-    # Subshell guarantees release of the login lock even when a step fails.
     (
         boot=$(</proc/sys/kernel/random/boot_id)
         now=$(credential_login_seconds)
@@ -63,17 +61,14 @@ credential_login() {
             if [[ $saved_boot != "$boot" || ! $deadline =~ ^[0-9]+$ ||
                   -z $start || $start != "$saved_start" ]]; then deadline=0; fi
         fi
-        if [[ ${1:-} == reset ]] || ((now >= deadline)); then
-            # Start one known cache window. Do not reuse an untracked older
-            # GPG unlock and accidentally give SSH a later expiry.
+        if [[ ${1:-} == reset ]] || ((now >= deadline)) ||
+           ! AK_INTERACTIVE_UNLOCK=0 "$HOME/.local/bin/ak" get ssh-key >/dev/null 2>&1; then
             if credential_agent_key_loaded "$key"; then ssh-add -d "$key.pub" >/dev/null 2>&1 || exit 1; fi
             rm -f -- "$record" || exit 1
             old_pid=$(gpg-connect-agent 'GETINFO pid' /bye | awk '$1=="D" {print $2}') || exit 1
             [[ $old_pid =~ ^[0-9]+$ ]] || exit 1
             old_start=$(awk '{print $22}' "/proc/$old_pid/stat") || exit 1
             gpgconf --kill gpg-agent || exit 1
-            # gpgconf may return before the old agent exits. Never decrypt
-            # against its still-live cache and record a false new deadline.
             for ((attempt=0; attempt<50; attempt++)); do
                 [[ -r /proc/$old_pid/stat ]] || break
                 [[ $(awk '{print $22}' "/proc/$old_pid/stat" 2>/dev/null) == "$old_start" ]] || break
@@ -93,8 +88,6 @@ credential_login() {
         fi
         now=$(credential_login_seconds)
         ((deadline > now)) || { printf 'Unlock window expired; try a new login.\n' >&2; exit 1; }
-        # Existing identities keep their expiry: opening a terminal cannot
-        # refresh SSH beyond the original GPG login window.
         if ! credential_agent_key_loaded "$key"; then
             AK_INTERACTIVE_UNLOCK=0 SSH_KEY_CACHE_TTL=$((deadline - now)) credential_agent_load_ssh_key || exit 1
         fi

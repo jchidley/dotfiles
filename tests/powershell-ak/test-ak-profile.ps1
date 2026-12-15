@@ -36,7 +36,14 @@ try {
     $null = New-Item -ItemType Directory -Path $work
     . $modulePath
 
-    # The nominated distro is mandatory, unique, and validated.
+    Assert-True (Test-AkInteractiveStartup @('pwsh.exe')) 'ordinary console rejected'
+    Assert-True (Test-AkInteractiveStartup @('pwsh.exe', '-NoExit', '-Command', 'setup', '-File')) 'Herdr pane rejected'
+    Assert-True (Test-AkInteractiveStartup @('pwsh.exe', '-noe', '-c', 'setup')) 'abbreviated Herdr launch rejected'
+    foreach ($flag in '-NonInteractive', '-File', '-f', '-EncodedCommand', '-ec', '-Command', '-c') {
+        Assert-True (-not (Test-AkInteractiveStartup @('pwsh.exe', $flag, '-NoExit'))) "automation accepted: $flag"
+    }
+    Assert-True (-not (Test-AkInteractiveStartup @('-NoExit', '-NonInteractive', '-Command'))) 'NonInteractive ignored'
+
     $script:AkVaultConfig = Join-Path $work 'vault.conf'
     $script:AkWslDistro = $null
     Set-Content -LiteralPath $script:AkVaultConfig -Value "wsl_distro=Debian-Recovered`n"
@@ -51,8 +58,14 @@ try {
     Set-Content -LiteralPath $script:AkVaultConfig -Value "wsl_distro=Debian;bad`n"
     Assert-Throws { Initialize-AkVault } 'Invalid wsl_distro' 'unsafe distro nomination was accepted'
 
-    # Fake only the captured WSL response; the real profile parser, lifetime,
-    # location hook and process environment are exercised below.
+    Set-Content -LiteralPath $script:AkVaultConfig -Value 'wsl_distro=Debian-Recovered'
+    $unlocks = [System.Collections.Generic.List[string]]::new()
+    $script:UnlockExit = 0
+    function wsl.exe {
+        $unlocks.Add(($args -join ' '))
+        $global:LASTEXITCODE = $script:UnlockExit
+    }
+    Remove-Item Env:AK_PROFILE_REFRESH, Env:SSH_CONNECTION, Env:SSH_TTY -ErrorAction SilentlyContinue
     $values = @{ alpha = 'fake-alpha-value'; beta = 'fake-beta-value' }
     $envVars = @{ alpha = 'TEST_AK_ALPHA'; beta = 'TEST_AK_BETA'; missing = 'TEST_AK_MISSING' }
     $calls = [System.Collections.Generic.List[string]]::new()
@@ -96,24 +109,39 @@ try {
     Assert-True (($warningOutput -join "`n") -match 'missing') 'missing service was not summarized'
     Assert-Equal @($calls | Where-Object { $_ -eq 'get:alpha' }).Count 1 'duplicate service was resolved more than once'
 
-    # Invalid syntax clears managed keys without applying any new values.
     Remove-Item Env:TEST_AK_ALPHA -ErrorAction SilentlyContinue
     Set-Content -LiteralPath $script:AkExportProfile -Value @('use_ak alpha', 'export BAD=value')
     Assert-Throws { Import-AkExportProfile } 'Invalid ak export profile line' 'shell syntax in profile was accepted'
     Assert-True (-not (Test-Path Env:TEST_AK_ALPHA)) 'invalid profile partially mutated the environment'
 
     Assert-True (-not (Test-Path Env:TEST_AK_BETA)) 'invalid profile retained stale exports'
-    # A non-exportable/invalid service fails the whole profile before import.
     Set-Content -LiteralPath $script:AkExportProfile -Value 'use_ak alpha private'
     Assert-Throws { Import-AkExportProfile } 'not exportable' 'non-exportable service did not fail closed'
     Assert-True (-not (Test-Path Env:TEST_AK_ALPHA)) 'non-exportable profile partially mutated the environment'
 
-    # A visible login, location changes, edits to the allowlist, and expiry.
     Set-Content -LiteralPath $script:AkExportProfile -Value 'use_ak alpha beta'
     $script:LocationCalls = 0
     $ExecutionContext.InvokeCommand.LocationChangedAction = { $script:LocationCalls++ }
+    $calls.Clear()
+    $script:UnlockExit = 1
+    $null = Initialize-AkProfile 3>&1
+    Assert-Equal $calls.Count 0 'cancelled unlock still read the vault'
+    Assert-True (-not (Test-Path Env:TEST_AK_BETA)) 'cancelled unlock retained a key'
+    $script:UnlockExit = 0
     Initialize-AkProfile
+    Assert-Equal $unlocks.Count 2 'startup did not check the shared credential window'
+    Assert-True ($unlocks[1] -match '^-d Debian-Recovered --cd ~ --exec bash --noprofile --norc -ic .*credential-unlock$') 'incorrect interactive WSL launch'
+    Assert-Equal $script:AkWslDistro 'Debian-Recovered' 'batch did not use the prompted distro'
+    Assert-Equal $global:LASTEXITCODE 17 'startup clobbered the previous native exit code'
+    $env:AK_PROFILE_REFRESH = '0'
+    Remove-Item Env:TEST_AK_ALPHA
     Initialize-AkProfile
+    Assert-Equal $env:TEST_AK_ALPHA 'fake-alpha-value' 'cached-only startup skipped import'
+    Remove-Item Env:AK_PROFILE_REFRESH
+    $env:SSH_CONNECTION = 'test'
+    Initialize-AkProfile
+    Remove-Item Env:SSH_CONNECTION
+    Assert-Equal $unlocks.Count 2 'cached-only or SSH startup prompted'
     $script:Reuse = $true
     $before = $calls.Count
     Import-AkExportProfile -LocationChange
@@ -124,6 +152,7 @@ try {
     $values.beta = 'new-beta'
     $calls.Clear()
     Push-Location $work
+    Assert-Equal $unlocks.Count 2 'location change prompted for GPG'
     Assert-Equal $script:LocationCalls 1 'existing location hook was not preserved'
     Assert-Equal $calls.Count 1 'location refresh was missing or duplicated'
     Assert-True (-not (Test-Path Env:TEST_AK_ALPHA)) 'removed service remained exported'

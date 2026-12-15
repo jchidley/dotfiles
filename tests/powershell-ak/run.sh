@@ -14,8 +14,7 @@ case "$(uname -s)" in
     ;;
 esac
 command -v pwsh.exe >/dev/null 2>&1 || { echo "PowerShell 7 (pwsh.exe) is required" >&2; exit 1; }
-# Use stdin under RemoteSigned; provide paths because stdin has no PSScriptRoot.
+{ cat "$script_dir/test-ak-profile.ps1"; printf '\n'; } |
 WSLENV="${WSLENV:+$WSLENV:}DOTFILES_REPO_ROOT:DOTFILES_TEST_DIR" \
 DOTFILES_REPO_ROOT="$repo_path" DOTFILES_TEST_DIR="$test_path" \
-MSYS_NO_PATHCONV=1 pwsh.exe -NoLogo -NoProfile -NonInteractive -Command - \
-  < "$script_dir/test-ak-profile.ps1"
+MSYS_NO_PATHCONV=1 pwsh.exe -NoLogo -NoProfile -NonInteractive -Command -

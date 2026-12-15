@@ -1,7 +1,14 @@
 #requires -Version 7.0
-# GPG-backed API-key integration for PowerShell 7.
-# The calling profile sets AkVaultConfig, AkExportProfile, and
-# AkWslDistro before importing this file.
+
+function Test-AkInteractiveStartup([string[]]$Arguments) {
+    $noExit = $false
+    foreach ($arg in $Arguments) {
+        if ($arg -match '^-(NonI\w*|File|f|EncodedCommand|e|ec|enc)$') { return $false }
+        if ($arg -match '^-(Command|c)$') { return $noExit }
+        if ($arg -match '^-(NoExit|noe)$') { $noExit = $true }
+    }
+    return $true
+}
 
 function Initialize-AkVault {
     if ($script:AkWslDistro) { return }
@@ -21,15 +28,17 @@ function Initialize-AkVault {
     $script:AkWslDistro = $distro
 }
 
+function Invoke-AkCredentialUnlock {
+    $unlock = 'export PATH="$HOME/.local/bin:$PATH"; source ~/.local/lib/credential-agent.sh && source ~/.local/lib/credential-login.sh && credential-unlock'
+    & wsl.exe -d $script:AkWslDistro --cd '~' --exec bash --noprofile --norc -ic $unlock
+    if ($LASTEXITCODE -ne 0) { throw 'WSL credential unlock failed' }
+}
+
 function Get-AkProfileBatch {
     param(
         [ValidatePattern('^[A-Za-z0-9._-]+$')][string[]]$Services,
         [ValidatePattern('^(?:[a-f0-9]{64}|-)$')][string]$Previous = '-'
     )
-    # Only validated service identifiers cross into the script. Values return as
-    # NUL-delimited data, never as shell commands or files.
-    $script:AkWslDistro = $null
-    Initialize-AkVault
     $bash = @'
 set -euo pipefail
 cd "$HOME"
@@ -48,8 +57,6 @@ remaining() {
     (( seconds > 0 )) || return 1
     printf '%d' "$seconds"
 }
-# Changes of directory can reuse the current exports only within the same
-# Debian login and while the allowlist, metadata and encrypted files are unchanged.
 stamp() {
     {
         printf '%s\n' "$WSL_DISTRO_NAME" "${services[@]}"
@@ -86,8 +93,6 @@ remaining || printf '0'
 
 function Initialize-AkProfileEnvironment {
     if ('AkProfileEnvironment' -as [type]) { return }
-    # PowerShell event actions wait for the runspace. Use a managed timer so
-    # expiry also runs while the shell is idle or blocked in a native command.
     Add-Type -TypeDefinition @'
 using System;
 using System.Collections;
@@ -156,7 +161,7 @@ function Clear-AkProfile {
 }
 
 function Import-AkExportProfile {
-    param([switch]$LocationChange)
+    param([switch]$LocationChange, [switch]$RefreshGpg)
     $previousExit = $global:LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     Initialize-AkProfileEnvironment
@@ -180,6 +185,13 @@ function Import-AkExportProfile {
         }
         foreach ($name in $unset) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
         if (-not $services.Count) { Clear-AkProfile; return }
+
+        $script:AkWslDistro = $null
+        Initialize-AkVault
+        if ($RefreshGpg) {
+            Clear-AkProfile
+            Invoke-AkCredentialUnlock
+        }
 
         $previous = '-'
         if ($LocationChange -and [AkProfileEnvironment]::IsActive -and $script:AkStamp) {
@@ -218,9 +230,9 @@ function Import-AkExportProfile {
 }
 
 function Invoke-AkRefresh {
-    param([switch]$LocationChange)
-    try { Import-AkExportProfile -LocationChange:$LocationChange }
-    catch { Write-Warning 'AK refresh failed. Check ~/.envrc, the nominated Debian vault and its login session.' }
+    param([switch]$LocationChange, [switch]$RefreshGpg)
+    try { Import-AkExportProfile -LocationChange:$LocationChange -RefreshGpg:$RefreshGpg }
+    catch { Write-Warning 'AK refresh failed. Check ~/.envrc and the nominated WSL vault. Retry with Import-AkExportProfile -RefreshGpg.' }
 }
 
 function Initialize-AkProfile {
@@ -231,5 +243,6 @@ function Initialize-AkProfile {
         $ExecutionContext.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
             $ExecutionContext.InvokeCommand.LocationChangedAction, $script:AkLocationHandler)
     }
-    Invoke-AkRefresh
+    $refresh = $env:AK_PROFILE_REFRESH -ne '0' -and -not $env:SSH_CONNECTION -and -not $env:SSH_TTY
+    Invoke-AkRefresh -RefreshGpg:$refresh
 }

@@ -23,6 +23,7 @@ git remote -v                   # check whether this repo uses HTTPS or SSH
 # Expiry does not revoke API keys already inherited by running sessions or jobs.
 # The PowerShell profile clears its own managed exports, not copies in child processes.
 # Only the provider can expire or revoke the token itself.
+Import-AkExportProfile -RefreshGpg # reuse the WSL window or prompt if needed; refresh exports
 Import-AkExportProfile          # refresh approved exports from cache without prompting
 Get-Content ~/.config/ak/vault.conf # configured WSL distro
 Get-Content ~/.envrc            # reviewed export allowlist

@@ -1,6 +1,3 @@
-# Enable useful globbing behavior
-# - globstar: "**" matches files in subdirectories
-# - nullglob: patterns that don't match expand to nothing
 shopt -s globstar nullglob
 
 # Directory, identity, and Git state above the input line.
@@ -30,7 +27,6 @@ fi
 
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
-# WSL2: use win-open as BROWSER so OAuth callbacks work (xdg-open doesn't).
 _windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
 if [[ -f "$_windows_env_dir/SKILL.md" && -x "$_windows_env_dir/win-open" ]]; then
   export BROWSER="$_windows_env_dir/win-open"
@@ -41,53 +37,35 @@ unset _windows_env_dir
 
 path_prepend "$HOME/.local/bin"
 
-# API Keys Manager (ak) is installed in ~/.local/bin. Do not source its legacy
-# bulk-loading functions or place decrypted secrets in shell startup state.
-# SSH passphrases are askpass-only credentials, never shell environment data.
-unset SSH_KEY_PASSPHRASE
+unset SSH_KEY_PASSPHRASE AK_INTERACTIVE_UNLOCK
 
-# One visible WSL login owns GPG prompting and the fixed SSH deadline.
-# WSL's internal systemd login has a PTY but TERM=dumb: never prompt there.
-if [[ -n ${WSL_DISTRO_NAME:-} && -r "$HOME/.local/lib/credential-agent.sh" &&
+if [[ $OSTYPE == linux* && -r "$HOME/.local/lib/credential-agent.sh" &&
       -r "$HOME/.local/lib/credential-login.sh" ]]; then
   source "$HOME/.local/lib/credential-agent.sh"
   source "$HOME/.local/lib/credential-login.sh"
   if credential_login_visible; then
-    credential_agent_start
     if credential_login_automatic; then
-      credential_login || printf 'Credentials remain locked; retry with credential-unlock.\n' >&2
+      credential-unlock || printf 'Credentials remain locked; retry with credential-unlock.\n' >&2
+    else
+      credential_agent_start
     fi
   fi
 fi
 
-# https://github.com/ajeetdsouza/zoxide?tab=readme-ov-file#configuration
 [ -t 1 ] && command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
 
-# Export the reviewed allowlist only in visible logins. AK itself refuses
-# background pinentry, so direnv can never steal the unlock prompt.
-if declare -F credential_login_visible >/dev/null && credential_login_visible && command -v direnv >/dev/null 2>&1; then
-  eval "$(direnv hook bash)"
-fi
-
-# McFly records every completed command in SQLite and appends it promptly to
-# the ordinary HISTFILE. Its database can contain secrets typed as commands.
 _mcfly_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mcfly"
 mkdir -p "$_mcfly_data_dir"
 chmod 700 "$_mcfly_data_dir" 2>/dev/null || true
 [ ! -f "$_mcfly_data_dir/history.db" ] || chmod 600 "$_mcfly_data_dir/history.db" 2>/dev/null || true
-# McFly imports HISTFILE during initialization and warns when a fresh profile
-# has no history file. Create only the missing file; never truncate history.
 if [[ ! -e ${HISTFILE:-$HOME/.bash_history} ]]; then
   install -m 0600 /dev/null "${HISTFILE:-$HOME/.bash_history}"
 fi
 unset _mcfly_data_dir
 
-# Fall back to an equivalent per-prompt file flush when McFly is unavailable,
-# so a crashed shell loses at most its current command.
 export MCFLY_RESULTS=60
 if [ -t 1 ] && command -v mcfly >/dev/null 2>&1; then
   eval "$(mcfly init bash)"
-  # McFly defaults an empty HISTCONTROL to ignorespace; restore full capture.
   HISTCONTROL=
   HISTIGNORE=
 else
@@ -104,7 +82,6 @@ else
   fi
 fi
 
-# fnm (resolve path relative to current user)
 if [ -n "$XDG_DATA_HOME" ] && [ -x "$XDG_DATA_HOME/fnm/fnm" ]; then
   FNM_PATH="$XDG_DATA_HOME/fnm"
 elif [ -x "$HOME/.local/share/fnm/fnm" ]; then
@@ -149,12 +126,16 @@ fi
 [ -t 1 ] && command -v uv >/dev/null 2>&1 && eval "$(uv generate-shell-completion bash)"
 [ -t 1 ] && command -v uvx >/dev/null 2>&1 && eval "$(uvx --generate-shell-completion bash)"
 
-# Start top-level home shells in the scratch directory, but preserve a working
-# directory deliberately selected by tools such as `chezmoi cd`, tmux, or SSH.
 scratch="$HOME/tmp"
 [[ -d "$scratch" ]] || mkdir -p "$scratch"
 if [[ "$PWD" == "$HOME" ]]; then
   cd "$scratch"
+fi
+
+if declare -F credential_login_visible >/dev/null && credential_login_visible && command -v direnv >/dev/null 2>&1; then
+  eval "$(direnv hook bash)"
+  unset DIRENV_WATCHES
+  eval "$(direnv export bash)"
 fi
 
 # Run before direnv at the prompt, including after zoxide's builtin cd.

@@ -7,7 +7,7 @@ export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" WSL_DISTRO_NAME=fixture
 mkdir -p "$HOME/.ssh" "$HOME/.local/bin" "$XDG_RUNTIME_DIR"
 touch "$HOME/.ssh/id_ed25519"
 source "$repo/dot_local/lib/credential-login.sh"
-# Exercise real visibility classification under a PTY, without a real profile.
+unset SSH_CONNECTION SSH_TTY AK_PROFILE_REFRESH
 cat >"$work/visibility" <<EOF
 source '$repo/dot_local/lib/credential-login.sh'
 if credential_login_visible; then echo LOGIN_VISIBLE; else echo LOGIN_HIDDEN; fi
@@ -28,7 +28,9 @@ TERM=xterm-256color bash --noprofile --norc "$work/visibility" >"$work/headless"
 grep -q LOGIN_HIDDEN "$work/hidden"
 grep -q LOGIN_VISIBLE "$work/visible"
 grep -q LOGIN_HIDDEN "$work/headless"
-grep -q LOGIN_MANUAL "$work/visible"
+grep -q LOGIN_AUTO "$work/visible"
+AK_PROFILE_REFRESH=0 TERM=xterm-256color script -q -e -c "bash --noprofile --norc -i $work/visibility" /dev/null </dev/null >"$work/cached"
+grep -q LOGIN_MANUAL "$work/cached"
 TERM=xterm-256color script -q -e -c "bash --noprofile --norc -li $work/visibility" /dev/null </dev/null >"$work/login"
 grep -q LOGIN_AUTO "$work/login"
 TERM=dumb script -q -e -c "bash --noprofile --norc -li $work/visibility" /dev/null </dev/null >"$work/hidden-login"
@@ -41,10 +43,9 @@ grep -q EXPLICIT_UNLOCK "$work/explicit"
 TERM=xterm-256color TEST_RESET=1 script -q -e -c "bash --noprofile --norc -i $work/visibility" /dev/null </dev/null >"$work/reset-visible"
 grep -q RESET_ARG=reset "$work/reset-visible"
 TERM=dumb TEST_RESET=1 script -q -c "bash --noprofile --norc -i $work/visibility" /dev/null </dev/null >"$work/reset-hidden"
-grep -q 'credential-reset requires a visible interactive WSL terminal' "$work/reset-hidden"
-! grep -q RESET_ARG "$work/reset-hidden"
+grep -q 'credential-reset requires a visible interactive Linux terminal' "$work/reset-hidden"
+if grep -q RESET_ARG "$work/reset-hidden"; then echo "hidden reset accepted" >&2; exit 1; fi
 
-# Test session state and deadline logic independently of real secret stores.
 credential_login_visible() { return 0; }
 credential_login_seconds() { printf '%s\n' "$TEST_NOW"; }
 tty() { printf '/dev/pts/fixture\n'; }
@@ -62,7 +63,6 @@ gpgconf() {
   printf '%s\n' "$(wc -l <"$work/resets")" >"$work/agent-generation"
 }
 gpg-connect-agent() { printf 'D %s\nOK\n' "$$"; }
-# Model the old agent process exiting and a new agent starting after gpgconf.
 awk() {
   if [[ ${2:-} == /proc/*/stat ]]; then
     if [[ -f $work/agent-generation ]]; then
@@ -77,7 +77,12 @@ awk() {
 export TEST_WORK="$work" TEST_UNLOCK_FAIL=0 TEST_UNLOCK_SLEEP=0
 cat >"$HOME/.local/bin/ak" <<'AK'
 #!/usr/bin/env bash
-[[ $* == 'get ssh-key' && ${AK_INTERACTIVE_UNLOCK:-} == 1 ]] || exit 1
+[[ $* == 'get ssh-key' ]] || exit 1
+if [[ ${AK_INTERACTIVE_UNLOCK:-} == 0 ]]; then
+  echo probe >>"$TEST_WORK/probes"
+  exit 0
+fi
+[[ ${AK_INTERACTIVE_UNLOCK:-} == 1 ]] || exit 1
 echo unlock >>"$TEST_WORK/unlocks"
 sleep "$TEST_UNLOCK_SLEEP"
 [[ $TEST_UNLOCK_FAIL == 0 ]] || exit 1
@@ -91,6 +96,7 @@ credential_login
 TEST_NOW=110
 credential_login
 [[ $(wc -l <"$work/loads") == 1 && $(wc -l <"$work/unlocks") == 1 ]]
+[[ $(wc -l <"$work/probes") == 1 ]]
 rm "$work/loaded"
 TEST_NOW=115
 credential_login
@@ -106,7 +112,6 @@ TEST_NOW=135
 credential_login
 [[ $(wc -l <"$work/unlocks") == 3 ]]
 
-# A cancelled unlock cannot mark the session unlocked or load SSH.
 TEST_NOW=146
 TEST_UNLOCK_FAIL=1
 if credential_login; then echo 'cancelled unlock accepted' >&2; exit 1; fi
@@ -115,7 +120,6 @@ TEST_UNLOCK_FAIL=0
 credential_login
 [[ -f $work/loaded ]]
 
-# Concurrent logins serialize the unlock, without refreshing the second key.
 TEST_NOW=167
 TEST_UNLOCK_SLEEP=1
 before=$(wc -l <"$work/unlocks")
