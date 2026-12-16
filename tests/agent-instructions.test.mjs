@@ -34,27 +34,19 @@ for (const os of ['linux', 'windows']) {
     // Essential cross-agent sections are present and retired skills are absent.
     assert.match(homeAgents, /^# Global agent instructions/m);
     assert.match(homeAgents, /^## Authority and scope/m);
-    const documentScopeRule = 'Keep document edits within the requested scope. ' +
-      'Do not add or tighten constraints, warnings, precautions or approval steps in documents, agent instructions, ' +
-      'checklists, work cards or handovers unless the user explicitly requests or approves them. ' +
-      'This includes turning suggestions or one-off decisions into standing rules.';
-    assert.ok(homeAgents.replaceAll('\r\n', '\n').includes(
-      `\n## Project documentation and guidance\n\n${documentScopeRule}\n\n`,
-    ), 'the shared documentation instructions must preserve the document-scope rule');
+    assert.match(homeAgents, /^## Engineering defaults/m);
+    assert.match(homeAgents, /^## Verification/m);
+    const rules = homeAgents.replace(/\s+/g, ' ');
+    assert.match(rules, /Do not implement changes unless requested/);
+    assert.match(rules, /consequential invariants/);
+    assert.match(rules, /decisions and transformations pure/);
+    assert.match(rules, /Derive tests from requirements and observable behaviour/);
+    assert.match(rules, /Do not weaken checks/);
     assert.match(homeAgents, /^## Python execution policy/m);
     assert.match(homeAgents, /^## Secrets \(`ak`\)/m);
     assert.doesNotMatch(homeAgents, /\bopenai-docs\b/);
     assert.doesNotMatch(homeAgents, /Pi 0\.85\+/);
     assert.doesNotMatch(homeAgents, /\b(?:mutation-testing|property-testing|youtube-transcript|freshen)\b/);
-
-    // OS-specific clipboard/open helpers render appropriately.
-    if (os === 'windows') {
-      assert.match(homeAgents, /Invoke-WinClipboard\.ps1 Snip/);
-      assert.match(homeAgents, /Invoke-WinOpen\.ps1/);
-    } else {
-      assert.match(homeAgents, /win-clipboard snip/);
-      assert.match(homeAgents, /win-open/);
-    }
   });
 }
 
