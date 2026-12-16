@@ -59,11 +59,11 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 
 ## Configuration, Effects, and Limitations
 
-- **Managed by chezmoi**:
+- **Managed by chezmoi** (from `home/` via `.chezmoiroot`):
   - **Shell & tools**: `~/.bashrc`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, plus Windows PowerShell 7 profiles under `Documents/PowerShell/` and the Windows PowerShell 5.1 guard under `Documents/WindowsPowerShell/`.
   - **Editor & Git**: Helix (`~/.config/helix/`, Windows `AppData/Roaming/helix/`) and Git (`~/.gitconfig`, `~/.config/git/attributes`).
   - **SSH & credentials**: `~/.ssh/config`, `~/.gnupg/gpg-agent.conf`, `~/.config/ak/vault.conf`, and WSL credential-login helpers under `~/.local/lib/`.
-  - **Agents & Herdr**: `~/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `web-search`, `winapp`).
+  - **Agents & Herdr**: `~/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `web-search`, `winapp`).
 - **Intentionally unmanaged (per-client setup)**:
   - Secrets, GPG private keys, and agent auth files (`~/.ssh/id_ed25519`, `~/.pi/agent/auth.json`, `~/.codex/auth.json`, `~/.gemini/antigravity-cli/antigravity-oauth-token`).
   - Verified host trust (`~/.ssh/nuc-known_hosts`) and optional host overrides (`~/.ssh/local.conf`, `~/.ssh/nuc-names.conf`).
@@ -75,7 +75,7 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 
 ## Documentation and Project Map
 
-- [AGENTS.override.md](AGENTS.override.md) — repository validation gates and component boundaries
+- [AGENTS.md](AGENTS.md) — repository validation gates and component boundaries
 - [docs/ssh-routing.md](docs/ssh-routing.md) — router DNS (`10.0.0.1`), `wykh32j` multi-interface/multi-OS SSH config, and per-client Herdr setup
 - [docs/WSL-CREDENTIAL-LOGIN.md](docs/WSL-CREDENTIAL-LOGIN.md) — WSL GPG/`ak`/SSH 20-hour credential-login design
 - [docs/windows-terminal.md](docs/windows-terminal.md) — managed Windows Terminal profile and settings rules
@@ -85,7 +85,7 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 
 ### Validation
 
-Run the checks that cover your change (see [AGENTS.override.md](AGENTS.override.md)):
+Run the checks that cover your change (see [AGENTS.md](AGENTS.md)):
 
 ```bash
 bash scripts/bootstrap/test-bootstrap.sh

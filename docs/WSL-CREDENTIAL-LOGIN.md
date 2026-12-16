@@ -17,13 +17,13 @@ Choose isolation at launch. A local-only agent can edit, diff and commit without
 
 ## Ownership
 
-- `dot_bashrc.tmpl` supplies the standard Bash entrypoint and loads `~/.bashrc_custom`; it no longer embeds a duplicate custom configuration.
-- `dot_bashrc_custom` checks the shared credential window and initializes cached-only direnv exports.
+- `home/dot_bashrc.tmpl` supplies the standard Bash entrypoint and loads `~/.bashrc_custom`; it no longer embeds a duplicate custom configuration.
+- `home/dot_bashrc_custom` checks the shared credential window and initializes cached-only direnv exports.
 - `scripts/configure-windows-terminal.ps1` manages the configured Debian WSL distro's explicit login-Bash launch without imposing Bash on other distros such as Alpine.
-- `dot_local/lib/credential-login.sh` owns prompt eligibility, serialization and the fixed deadline.
-- `dot_local/lib/credential-agent.sh` owns the persistent OpenSSH agent and key loading.
+- `home/dot_local/lib/credential-login.sh` owns prompt eligibility, serialization and the fixed deadline.
+- `home/dot_local/lib/credential-agent.sh` owns the persistent OpenSSH agent and key loading.
 - AK's `bin/ak` permits pinentry only for the coordinator's explicit `AK_INTERACTIVE_UNLOCK=1` opt-in with a usable terminal. Other `get` calls fail promptly if locked.
-- `Documents/PowerShell/ak-profile.ps1` runs the unlock check directly on the console with `wsl.exe` and uses `windows-env` only for buffered, noninteractive reads.
+- `home/Documents/PowerShell/ak-profile.ps1` runs the unlock check directly on the console with `wsl.exe` and uses `windows-env` only for buffered, noninteractive reads.
 
 The existing GPG key, SSH identity and encrypted AK store are unchanged. No password is written into the session record.
 

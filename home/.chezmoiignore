@@ -34,18 +34,9 @@ prn
 .local/bin/c1
 {{ end }}
 
-# Repository-only programs and documentation (not rendered home state)
-./AGENTS.override.md
-scripts/
-docs/
-tests/
-./README.md
+# Source-only icon assets (not rendered home state)
 AppData/Local/dotfiles/icons/README.md
 AppData/Local/dotfiles/icons/openlogo-nd.svg
-
-# License and legal files
-./LICENSE
-./NOTICE
 
 # Claude Code runtime data (when running from this directory)
 # Allow managing .claude config but ignore runtime data
@@ -62,7 +53,3 @@ AppData/Local/dotfiles/icons/openlogo-nd.svg
 *.bak
 *~
 .DS_Store
-
-# Git repository files
-.git/
-.gitignore

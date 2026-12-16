@@ -38,7 +38,7 @@ printf 'synthetic-ssh-passphrase\n' | gpg --batch --trust-model always --recipie
   --encrypt --output "$AK_DIR/secrets/ssh-key.gpg"
 printf 'synthetic-api-key' | gpg --batch --trust-model always --recipient 'Disposable Login Test' \
   --encrypt --output "$AK_DIR/secrets/api.gpg"
-ln -s "$repo/dot_local/lib" "$HOME/.local/lib"
+ln -s "$repo/home/dot_local/lib" "$HOME/.local/lib"
 cat >"$HOME/.envrc" <<'ENVRC'
 value=$(ak get api) || exit 1
 export TEST_AK_API="$value"
@@ -55,8 +55,8 @@ ASK
 chmod 700 "$HOME/.local/bin/ak" "$HOME/.local/bin/ak-ssh-askpass"
 cat >"$work/login" <<'LOGIN'
 set -euo pipefail
-source "$TEST_REPO/dot_local/lib/credential-agent.sh"
-source "$TEST_REPO/dot_local/lib/credential-login.sh"
+source "$TEST_REPO/home/dot_local/lib/credential-agent.sh"
+source "$TEST_REPO/home/dot_local/lib/credential-login.sh"
 export WSL_DISTRO_NAME=fixture SSH_KEY_CACHE_TTL=5
 credential_login
 printf '%s\n' "$SSH_AGENT_PID" >"$TEST_WORK/ssh-pid"
@@ -74,7 +74,7 @@ export SSH_KEY_CACHE_TTL=30
 printf 'pinentry-program %s\ndefault-cache-ttl 30\nmax-cache-ttl 30\n' "$TEST_WORK/pinentry" >"$GNUPGHOME/gpg-agent.conf" || exit 1
 cd "$HOME" || exit 1
 path_prepend() { export PATH="$1:$PATH"; }
-source "$TEST_REPO/dot_bashrc_custom"
+source "$TEST_REPO/home/dot_bashrc_custom"
 credential_agent_key_loaded || exit 1
 [[ $(wc -l <"$TEST_WORK/prompts") == 2 && $TEST_AK_API == synthetic-api-key ]] || exit 1
 session=$(<"$XDG_RUNTIME_DIR/credential-session")
@@ -82,7 +82,7 @@ session=$(<"$XDG_RUNTIME_DIR/credential-session")
 for mode in default cached-only; do
   if [[ $mode == cached-only ]]; then export AK_PROFILE_REFRESH=0; fi
   export TEST_AK_API=stale
-  source "$TEST_REPO/dot_bashrc_custom"
+  source "$TEST_REPO/home/dot_bashrc_custom"
   [[ $(wc -l <"$TEST_WORK/prompts") == 2 && $TEST_AK_API == synthetic-api-key ]] || exit 1
   [[ $(<"$XDG_RUNTIME_DIR/credential-session") == "$session" ]] || exit 1
 done
@@ -96,7 +96,7 @@ gpg-connect-agent RELOADAGENT /bye >/dev/null || { echo 'reload failed' >&2; exi
 if AK_INTERACTIVE_UNLOCK=0 ak get ssh-key >/dev/null 2>&1; then echo 'cache was not cleared' >&2; exit 1; fi
 credential_agent_key_loaded || { echo 'SSH missing before early cache test' >&2; exit 1; }
 (( $(credential_login_seconds) < deadline )) || { echo 'session expired before cache test' >&2; exit 1; }
-source "$TEST_REPO/dot_bashrc_custom"
+source "$TEST_REPO/home/dot_bashrc_custom"
 [[ $(wc -l <"$TEST_WORK/prompts") == 3 && $TEST_AK_API == synthetic-api-key ]] || {
   echo 'profile failed to recover from early GPG cache loss' >&2
   exit 1

@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
-const launcher = resolve(import.meta.dirname, '../dot_local/bin/executable_jpi');
+const launcher = resolve(import.meta.dirname, '../home/dot_local/bin/executable_jpi');
 const isLinux = process.platform === 'linux';
 
 function fixture(t) {

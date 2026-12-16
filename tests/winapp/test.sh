@@ -6,7 +6,7 @@ trap 'rm -rf -- "$work"' EXIT
 export HOME="$work/home"
 mkdir -p "$HOME/.config/winapp" "$work/bin"
 registry="$HOME/.config/winapp/apps.tsv"
-launcher="$repo/dot_local/bin/executable_winapp"
+launcher="$repo/home/dot_local/bin/executable_winapp"
 
 # Conversion remains local to this disposable fixture; no Windows app is launched.
 cat >"$work/bin/wslpath" <<'WSLPATH'

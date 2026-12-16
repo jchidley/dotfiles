@@ -21,7 +21,7 @@ export HOME=$work/home
 export XDG_RUNTIME_DIR=$work/run
 mkdir -p "$HOME/.ssh" "$XDG_RUNTIME_DIR"
 unset SSH_AUTH_SOCK SSH_AGENT_PID
-source "$repo/dot_local/lib/credential-agent.sh"
+source "$repo/home/dot_local/lib/credential-agent.sh"
 
 # An agent started by a shell remains reachable after that shell exits.
 mkdir -p "$work/persistent-home/.ssh" "$work/persistent-run"
@@ -30,7 +30,7 @@ persistent_state=$(HOME="$work/persistent-home" XDG_RUNTIME_DIR="$work/persisten
         source "$1"
         credential_agent_start
         printf "%s %s" "$SSH_AGENT_PID" "$SSH_AUTH_SOCK"
-    ' _ "$repo/dot_local/lib/credential-agent.sh")
+    ' _ "$repo/home/dot_local/lib/credential-agent.sh")
 read -r persistent_pid persistent_socket <<<"$persistent_state"
 SSH_AUTH_SOCK=$persistent_socket ssh-add -l >/dev/null 2>&1 || [[ $? == 1 ]]
 

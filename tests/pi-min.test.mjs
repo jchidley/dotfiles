@@ -19,7 +19,7 @@ exec node -e 'console.log(JSON.stringify({args: process.argv.slice(1), cwd: proc
     // Materialize the chezmoi-managed executable and relative symlink in a path with spaces.
     const bin = join(root, 'installed bin');
     mkdirSync(bin);
-    const source = resolve(import.meta.dirname, '../dot_local/bin');
+    const source = resolve(import.meta.dirname, '../home/dot_local/bin');
     writeFileSync(join(bin, 'pimin'), readFileSync(join(source, 'executable_pimin')), { mode: 0o755 });
     const target = readFileSync(join(source, 'symlink_jpimin'), 'utf8').trim();
     assert.equal(target, 'pimin');
@@ -43,7 +43,7 @@ exec node -e 'console.log(JSON.stringify({args: process.argv.slice(1), cwd: proc
 }
 
 test('PowerShell pimin forwards fixed flags and literal arguments', { skip: process.platform !== 'win32' }, () => {
-  const profile = resolve(import.meta.dirname, '../Documents/PowerShell/Microsoft.PowerShell_profile.ps1');
+  const profile = resolve(import.meta.dirname, '../home/Documents/PowerShell/Microsoft.PowerShell_profile.ps1');
   // Load just the shortcut; don't run the profile's startup integrations.
   const script = `
 $ErrorActionPreference = 'Stop'

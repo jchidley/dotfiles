@@ -1,5 +1,17 @@
 # Repository agent instructions
 
+## Dotfiles repository checks and deployment
+
+`.chezmoiroot` points chezmoi at `home/`, so global `~/AGENTS.md` lives at `home/AGENTS.md` while this root `AGENTS.md` is repository-only. Editing source files in this repository does not deploy them until `chezmoi apply` runs. Preview with `chezmoi diff` and target changed files when applying; host-wide WSL and Windows Terminal `run_onchange_after_*` hooks stay skipped unless `DOTFILES_APPLY_WSL_INTEGRATION=1` is set.
+
+| Scope | Command |
+|---|---|
+| Template and JS config checks | `node --test tests/*.test.mjs` |
+| WSL credential login | `bash tests/credential-agent/run.sh` (from WSL) |
+| PowerShell `ak` profile | `bash tests/powershell-ak/run.sh` (from WSL) |
+| Windows Terminal settings | `bash tests/windows-terminal/run.sh` (from WSL) |
+| `winapp` launcher | `bash tests/winapp/test.sh` (from WSL) |
+
 ## Debian bootstrap and managed dotfiles
 
 For changes under `scripts/bootstrap/` or its managed dotfile inputs, run `bash scripts/bootstrap/test-bootstrap.sh` from WSL. Do not run WSL backup tests for those changes.

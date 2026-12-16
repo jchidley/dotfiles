@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { formatStatusLine } from '../dot_local/bin/executable_agy-statusline.mjs';
+import { formatStatusLine } from '../home/dot_local/bin/executable_agy-statusline.mjs';
 
 const source = resolve(import.meta.dirname, '..');
-const scriptPath = resolve(source, 'dot_local/bin/executable_agy-statusline.mjs');
+const scriptPath = resolve(source, 'home/dot_local/bin/executable_agy-statusline.mjs');
 const relativeSettings = '.gemini/antigravity-cli/settings.json';
 const relativeScript = '.local/bin/agy-statusline.mjs';
 

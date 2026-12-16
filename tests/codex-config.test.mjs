@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
-const template = resolve(import.meta.dirname, '../dot_codex/private_config.toml.tmpl');
+const template = resolve(import.meta.dirname, '../home/dot_codex/private_config.toml.tmpl');
 
 function parseToml(config, tomlText) {
   const result = spawnSync('chezmoi', [

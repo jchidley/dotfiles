@@ -17,7 +17,7 @@ Windows Terminal owns and rewrites its live `settings.json`, so chezmoi does not
 
 On Windows Terminal with native Herdr 0.9.5, stray text like `/FBQU/xQUFP8UFBT…` can be Kitty image data drawn over the Pi prompt, not typed input (see [Herdr #5657](https://github.com/herdrdev/herdr/issues/5657)).
 
-A normal Windows `chezmoi apply` sets `[terminal].kitty_graphics = false` in `%APPDATA%\herdr\config.toml` via [the Windows-only Herdr template](../AppData/Roaming/herdr/modify_config.toml). No opt-in is required. The template preserves other TOML settings; when it changes the value it reserializes the file (comments and formatting may change). If the value is already `false`, the file is left unchanged.
+A normal Windows `chezmoi apply` sets `[terminal].kitty_graphics = false` in `%APPDATA%\herdr\config.toml` via [the Windows-only Herdr template](../home/AppData/Roaming/herdr/modify_config.toml). No opt-in is required. The template preserves other TOML settings; when it changes the value it reserializes the file (comments and formatting may change). If the value is already `false`, the file is left unchanged.
 
 This disables inline Kitty rendering in native Herdr, not Pi image attachments. It does not change WSL/Linux Herdr or Windows Terminal settings. Reconnect the Herdr client to pick up the change; there is no need to restart the server or existing Pi sessions. Revisit the workaround after verifying an upstream fix on Windows.
 
@@ -25,8 +25,8 @@ This disables inline Kitty rendering in native Herdr, not Pi image attachments. 
 
 ```text
 scripts/configure-windows-terminal.ps1        portable profile policy and atomic settings mutation
-AppData/Local/dotfiles/icons/                 stable custom profile icons (see icons/README.md)
-run_onchange_after_50-windows-terminal.*      opt-in chezmoi hook (DOTFILES_APPLY_WSL_INTEGRATION=1)
+home/AppData/Local/dotfiles/icons/                 stable custom profile icons (see icons/README.md)
+home/run_onchange_after_50-windows-terminal.*      opt-in chezmoi hook (DOTFILES_APPLY_WSL_INTEGRATION=1)
 tests/windows-terminal/                       non-live fixtures and regression tests
 ```
 

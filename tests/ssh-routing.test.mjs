@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const sourcePath = fileURLToPath(new URL('../private_dot_ssh/private_config', import.meta.url));
+const sourcePath = fileURLToPath(new URL('../home/private_dot_ssh/private_config', import.meta.url));
 
 function config(path, host) {
   const result = spawnSync('ssh', ['-G', '-F', path, host], { encoding: 'utf8' });

@@ -6,10 +6,10 @@ trap 'rm -rf -- "$work"' EXIT
 export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" WSL_DISTRO_NAME=fixture
 mkdir -p "$HOME/.ssh" "$HOME/.local/bin" "$XDG_RUNTIME_DIR"
 touch "$HOME/.ssh/id_ed25519"
-source "$repo/dot_local/lib/credential-login.sh"
+source "$repo/home/dot_local/lib/credential-login.sh"
 unset SSH_CONNECTION SSH_TTY AK_PROFILE_REFRESH
 cat >"$work/visibility" <<EOF
-source '$repo/dot_local/lib/credential-login.sh'
+source '$repo/home/dot_local/lib/credential-login.sh'
 if credential_login_visible; then echo LOGIN_VISIBLE; else echo LOGIN_HIDDEN; fi
 if credential_login_automatic; then echo LOGIN_AUTO; else echo LOGIN_MANUAL; fi
 if [[ \${TEST_EXPLICIT:-0} == 1 ]]; then

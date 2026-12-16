@@ -5,14 +5,16 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
-const template = resolve(import.meta.dirname, '../private_dot_pi/agent/private_settings.json.tmpl');
+const template = resolve(import.meta.dirname, '../home/private_dot_pi/agent/private_settings.json.tmpl');
 
 for (const os of ['linux', 'windows']) {
   test(`current Pi settings render on ${os}, preserving local runtime state and selected skill collections`, (t) => {
     const home = mkdtempSync(join(tmpdir(), 'pi-settings-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
+    const config = join(home, 'empty-chezmoi.toml');
+    writeFileSync(config, '');
     function render() {
-      const result = spawnSync('chezmoi', ['execute-template', '--file', template,
+      const result = spawnSync('chezmoi', ['execute-template', '--config', config, '--file', template,
         '--override-data', JSON.stringify({ chezmoi: { os, homeDir: home } })],
         { encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr);

@@ -6,10 +6,10 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
-const bashScript = path.join(repositoryRoot, 'dot_local/bin/executable_clip1');
-const c1Symlink = path.join(repositoryRoot, 'dot_local/bin/symlink_c1');
-const psClip1Script = path.join(repositoryRoot, 'dot_local/bin/clip1.ps1');
-const psC1Script = path.join(repositoryRoot, 'dot_local/bin/c1.ps1');
+const bashScript = path.join(repositoryRoot, 'home/dot_local/bin/executable_clip1');
+const c1Symlink = path.join(repositoryRoot, 'home/dot_local/bin/symlink_c1');
+const psClip1Script = path.join(repositoryRoot, 'home/dot_local/bin/clip1.ps1');
+const psC1Script = path.join(repositoryRoot, 'home/dot_local/bin/c1.ps1');
 const isLinux = process.platform === 'linux';
 
 function renderIgnoreForOs(operatingSystem, t) {
@@ -20,7 +20,7 @@ function renderIgnoreForOs(operatingSystem, t) {
   const result = spawnSync('chezmoi', [
     'execute-template', '--config', config,
     '--override-data', JSON.stringify({ chezmoi: { os: operatingSystem } }),
-    '--file', path.join(repositoryRoot, '.chezmoiignore'),
+    '--file', path.join(repositoryRoot, 'home/.chezmoiignore'),
   ], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.split(/\r?\n/).filter((line) => line && !line.startsWith('#'));

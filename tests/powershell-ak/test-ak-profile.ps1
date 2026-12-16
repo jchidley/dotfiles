@@ -7,7 +7,7 @@ $repoRoot = if ($env:DOTFILES_REPO_ROOT) {
 } else {
     (Resolve-Path (Join-Path $testDir '..\..')).Path
 }
-$modulePath = Join-Path $repoRoot 'Documents\PowerShell\ak-profile.ps1'
+$modulePath = Join-Path $repoRoot 'home\Documents\PowerShell\ak-profile.ps1'
 $work = Join-Path $env:TEMP ('powershell-ak-profile-test-' + [guid]::NewGuid().ToString('N'))
 
 function Assert-Equal($Actual, $Expected, [string]$Message) {

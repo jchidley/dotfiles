@@ -3,13 +3,13 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bootstrap="$root/debian-bootstrap-safe.sh"
-bash_custom="$root/../../dot_bashrc_custom"
-web_search="$root/../../dot_local/bin/executable_web-search"
-herdr_helix="$root/../../dot_local/bin/executable_herdr-helix"
-hh_link="$root/../../dot_local/bin/symlink_hh"
-template="$root/../../run_onchange_after_20-wsl-config.sh.tmpl"
-terminal_linux_template="$root/../../run_onchange_after_50-windows-terminal.sh.tmpl"
-terminal_windows_template="$root/../../run_onchange_after_50-windows-terminal.ps1.tmpl"
+bash_custom="$root/../../home/dot_bashrc_custom"
+web_search="$root/../../home/dot_local/bin/executable_web-search"
+herdr_helix="$root/../../home/dot_local/bin/executable_herdr-helix"
+hh_link="$root/../../home/dot_local/bin/symlink_hh"
+template="$root/../../home/run_onchange_after_20-wsl-config.sh.tmpl"
+terminal_linux_template="$root/../../home/run_onchange_after_50-windows-terminal.sh.tmpl"
+terminal_windows_template="$root/../../home/run_onchange_after_50-windows-terminal.ps1.tmpl"
 
 bash -n "$bootstrap" "$bash_custom" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
 if command -v shellcheck >/dev/null 2>&1; then
@@ -160,7 +160,7 @@ mkdir -p "$shell_home"
   HISTFILE="$shell_home/.bash_history"
   export XDG_DATA_HOME="$shell_home/.local/share"
   path_prepend() { :; }
-  # shellcheck source=../../dot_bashrc_custom
+  # shellcheck source=../../home/dot_bashrc_custom
   source "$bash_custom"
 )
 [[ -f "$shell_home/.bash_history" ]]
@@ -171,7 +171,7 @@ printf 'retained-history\n' >"$shell_home/.bash_history"
   HISTFILE="$shell_home/.bash_history"
   export XDG_DATA_HOME="$shell_home/.local/share"
   path_prepend() { :; }
-  # shellcheck source=../../dot_bashrc_custom
+  # shellcheck source=../../home/dot_bashrc_custom
   source "$bash_custom"
 )
 grep -qx 'retained-history' "$shell_home/.bash_history"

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const launcher = resolve(import.meta.dirname, "../dot_local/bin/executable_herdr-helix");
+const launcher = resolve(import.meta.dirname, "../home/dot_local/bin/executable_herdr-helix");
 const isLinux = process.platform === "linux";
 
 function writeCommand(directory, name, body) {

@@ -11,7 +11,7 @@ DHCP and LAN DNS live on the Alpine router at `root@10.0.0.1` in `/etc/dnsmasq-n
 
 ## Managed SSH configuration
 
-`private_dot_ssh/private_config` manages `~/.ssh/config` without hardcoding NUC IPs or using a `ProxyCommand`. Ordinary `chezmoi apply` does not depend on the NUC being online.
+`home/private_dot_ssh/private_config` manages `~/.ssh/config` without hardcoding NUC IPs or using a `ProxyCommand`. Ordinary `chezmoi apply` does not depend on the NUC being online.
 
 - **`wykh32j`** (typical default) and its interface variants (`wykh32j-wifi`, `wykh32j-eth`) use `HostKeyAlias wykh32j.chidley.home`, which trusts the independently verified Debian, Windows, and Alpine host keys while failing closed on any unknown key.
 - **OS-specific aliases** (`wykh32j-deb`, `wykh32j-win`, `wykh32j-alp`, and their `-wifi` / `-eth` variants) pin `HostKeyAlias` to that single OS so automation fails closed if another OS is booted.

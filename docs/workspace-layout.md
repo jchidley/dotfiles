@@ -15,7 +15,7 @@ This document records machine-wide location ownership. Project-specific truth re
 
 Home-relative paths resolve in the operating system running chezmoi: Debian4's `~/git/dotfiles` is not the Windows checkout. Keep the active checkouts synchronized through Git without moving Linux work onto Windows storage.
 
-The managed `dot_config/chezmoi/chezmoi.toml` is Windows-only (`.chezmoiignore` excludes it on Linux). Windows's deployed configuration selects `~/git/dotfiles`; Debian4 uses chezmoi's default ext4 source. No blanket apply is required to synchronize Git.
+The managed `home/dot_config/chezmoi/chezmoi.toml` is Windows-only (`home/.chezmoiignore` excludes it on Linux, and `.chezmoiroot` points chezmoi at `home/`). Windows's deployed configuration selects `~/git/dotfiles`; Debian4 uses chezmoi's default ext4 source. No blanket apply is required to synchronize Git.
 
 Chezmoi 2.69.4's `doctor` reports that managed config as a suspicious entry because its filename is `chezmoi.toml`, not because it interprets `sourceDir` as incorrect. Verified against upstream [`IsSuspiciousSourceDirEntry` and `knownTargetFiles`](https://github.com/twpayne/chezmoi/blob/v2.69.4/internal/chezmoi/chezmoi.go) and the [doctor walker](https://github.com/twpayne/chezmoi/blob/v2.69.4/internal/cmd/doctorcmd.go). This is an understood warning for intentionally managing the Windows config; do not suppress it by reverting the correct source selection.
 
