@@ -45,10 +45,10 @@ Reference: https://github.com/microsoft/WSL/blob/master/doc/docs/technical-docum
 
 ## Validation
 
-From WSL, with the reviewed AK source path and PowerShell 7 available:
+From WSL, with AK on `PATH` (or at `~/git/ak/bin/ak`; pass an optional `[path/to/ak/bin/ak]` argument to override) and PowerShell 7 available:
 
 ```bash
-bash tests/credential-agent/run.sh /path/to/ak/bin/ak
+bash tests/credential-agent/run.sh
 bash tests/powershell-ak/run.sh
 bash scripts/bootstrap/test-bootstrap.sh
 ```

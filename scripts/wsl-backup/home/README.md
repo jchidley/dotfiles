@@ -97,11 +97,12 @@ A timer drop-in that clears monotonic expressions with an empty `OnBootSec=` or 
 Use the umbrella runner from inside WSL:
 
 ```bash
-./scripts/wsl-backup/test-all fast
-./scripts/wsl-backup/test-all integration
+bash scripts/wsl-backup/test-all fast
+# Require approval: integration uses sudo and can inspect production status.
+bash scripts/wsl-backup/test-all integration
 ```
 
-The fast lane uses a disposable install root and fake Windows adapters. The integration lane exercises a real disposable Restic repository and staged restore.
+The fast lane uses a disposable install root and fake `sudo`, Restic, SQLite, and home-command adapters. The integration lane exercises a real disposable Restic repository and staged restore.
 
 ## Restore rule
 

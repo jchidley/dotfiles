@@ -1,6 +1,6 @@
 # Windows Terminal profile icons
 
-This directory stores the custom profile icons referenced by [`scripts/configure-windows-terminal.ps1`](../../../../scripts/configure-windows-terminal.ps1):
+This directory stores the custom profile icons referenced by [`scripts/configure-windows-terminal.ps1`](../../../../../scripts/configure-windows-terminal.ps1):
 
 - `debian-official-swirl.png`: 32×32 transparent Debian swirl icon for the managed Debian WSL profile.
 - `herdr-logo.png`: Herdr icon for the managed `herdr` profile.

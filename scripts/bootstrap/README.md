@@ -13,7 +13,7 @@ The script must run as the target Linux user, not root. It uses `sudo` only for 
 Normal mode downloads a missing or invalid cached artifact. Offline mode accepts verified cache hits only:
 
 ```bash
-BOOTSTRAP_OFFLINE=1 bash ./debian-bootstrap-safe.sh
+BOOTSTRAP_OFFLINE=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Updating a tool requires updating its version, URL, filename, and hash together and then passing the clean-room test. System packages come from the Debian sources configured on the target; the bootstrap does not silently rewrite those sources. They include `gh`, `git-delta`, Helix, Neovim, ripgrep, and `fd-find` because managed Git and agent workflows depend on their commands. Bootstrap verifies their Debian paths, exposes `fd` as a user-local link to Debian's `fdfind`, installs the locked standalone Herdr and `uv`/`uvx` releases, and records relevant versions.
@@ -49,29 +49,28 @@ If a prior manual command imported the exact distribution at the exact install p
 
 ## Run inside an existing Debian installation
 
-From the authoritative chezmoi source checkout:
+From the authoritative chezmoi source checkout (`~/.local/share/chezmoi`):
 
 ```bash
-cd ~/.local/share/chezmoi/scripts/bootstrap
-BOOTSTRAP_MODE=core BOOTSTRAP_PROFILE=dev bash ./debian-bootstrap-safe.sh
+BOOTSTRAP_MODE=core BOOTSTRAP_PROFILE=dev bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Inspect behavior without system, network, or filesystem changes:
 
 ```bash
-BOOTSTRAP_DRY_RUN=1 SKIP_SYSTEM_PACKAGES=1 bash ./debian-bootstrap-safe.sh
+BOOTSTRAP_DRY_RUN=1 SKIP_SYSTEM_PACKAGES=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Apply the Linux home state after reviewing `chezmoi diff`:
 
 ```bash
-APPLY_CHEZMOI=1 bash ./debian-bootstrap-safe.sh
+APPLY_CHEZMOI=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Host-wide WSL integration is intentionally separate. It enables Windows executable interop and can modify Windows `.wslconfig` and Linux `/etc/wsl.conf`. Opt in only when that is the intended machine policy:
 
 ```bash
-APPLY_CHEZMOI=1 DOTFILES_APPLY_WSL_INTEGRATION=1 bash ./debian-bootstrap-safe.sh
+APPLY_CHEZMOI=1 DOTFILES_APPLY_WSL_INTEGRATION=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Without that variable, ordinary chezmoi application does not render or run the integration script.
@@ -86,6 +85,12 @@ Fast, side-effect-free clean-home regression test:
 
 ```bash
 bash scripts/bootstrap/test-bootstrap.sh
+```
+
+PowerShell 7.4+ preview and route regression tests for `Set-WindowsAkRoute.ps1` and `New-BootstrappedDebianWsl.ps1` without modifying live state:
+
+```powershell
+pwsh.exe -NoLogo -NoProfile -File scripts/bootstrap/Test-BootstrapPowerShell.ps1
 ```
 
 A full clean-room test imports an explicitly hash-bound Debian rootfs as a disposable physical-host WSL distribution, runs the bootstrap, checks an interactive login, repeats it offline, and unregisters it in `finally`. Preview is the default; `-Execute` is required because WSL registration affects the physical host:

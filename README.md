@@ -33,10 +33,10 @@ After chezmoi is initialized, run the repository-only bootstrap from the chezmoi
 
 ```bash
 # Foundation repositories declared in scripts/bootstrap/workspace-repos.tsv
-BOOTSTRAP_MODE=core ~/.local/share/chezmoi/scripts/bootstrap/debian-bootstrap-safe.sh
+BOOTSTRAP_MODE=core bash ~/.local/share/chezmoi/scripts/bootstrap/debian-bootstrap-safe.sh
 
 # Every explicitly declared group for the selected profile
-BOOTSTRAP_MODE=full ~/.local/share/chezmoi/scripts/bootstrap/debian-bootstrap-safe.sh
+BOOTSTRAP_MODE=full bash ~/.local/share/chezmoi/scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 `full` installs only the groups declared in `scripts/bootstrap/workspace-repos.tsv`, never every repository in GitHub. See [scripts/bootstrap/README.md](scripts/bootstrap/README.md) for prerequisites and details.
@@ -51,8 +51,11 @@ chezmoi apply -v
 # Edit a managed file in the source tree
 chezmoi edit ~/.bashrc_custom
 
-# Opt into host-wide WSL and Windows Terminal integration hooks (WSL and Windows)
+# Opt into host-wide WSL and Windows Terminal integration hooks (Bash on WSL)
 DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
+
+# Opt into Windows Terminal integration hook (PowerShell 7 on Windows)
+$env:DOTFILES_APPLY_WSL_INTEGRATION = '1'; chezmoi apply -v
 ```
 
 Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-in codemode extension and a small tool set. MCP is disabled. The shell tool is `powershell` on Windows PowerShell and `bash` on Bash.
@@ -60,10 +63,10 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 ## Configuration, Effects, and Limitations
 
 - **Managed by chezmoi** (from `home/` via `.chezmoiroot`):
-  - **Shell & tools**: `~/.bashrc`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, plus Windows PowerShell 7 profiles under `Documents/PowerShell/` and the Windows PowerShell 5.1 guard under `Documents/WindowsPowerShell/`.
+  - **Shell & tools**: `~/.bashrc`, `~/.bashrc_custom`, `~/.envrc`, `~/.ripgreprc`, `~/bash_shell_hints`, `~/.tmux.conf`, clipboard helpers `clip1`/`c1` (`~/.local/bin/clip1`, `c1` on Linux; `clip1.ps1`, `c1.ps1` on Windows), Windows `~/.config/starship.toml`, `~/ps_shell_hints`, Windows PowerShell 7 profiles under `Documents/PowerShell/`, and the Windows PowerShell 5.1 guard under `Documents/WindowsPowerShell/`.
   - **Editor & Git**: Helix (`~/.config/helix/`, Windows `AppData/Roaming/helix/`) and Git (`~/.gitconfig`, `~/.config/git/attributes`).
   - **SSH & credentials**: `~/.ssh/config`, `~/.gnupg/gpg-agent.conf`, `~/.config/ak/vault.conf`, and WSL credential-login helpers under `~/.local/lib/`.
-  - **Agents & Herdr**: `~/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `web-search`, `winapp`).
+  - **Agents & Herdr**: `~/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/antigravity-cli/settings.json` (merge template), `~/.local/bin/agy-statusline.mjs`, `~/.pi/agent/settings.json` (template merges machine-local runtime fields), `~/.pi/agent/keybindings.json`, `~/.codex/config.toml` (template preserves local trust/TUI/hook state), `~/.config/herdr/config.toml`, Windows native Herdr config `%APPDATA%\herdr\config.toml` (merge template), and launchers in `~/.local/bin/` (`jpi`, `jpimin`, `pimin`, `hh`/`herdr-helix`, `web-search`, `winapp`).
 - **Intentionally unmanaged (per-client setup)**:
   - Secrets, GPG private keys, and agent auth files (`~/.ssh/id_ed25519`, `~/.pi/agent/auth.json`, `~/.codex/auth.json`, `~/.gemini/antigravity-cli/antigravity-oauth-token`).
   - Verified host trust (`~/.ssh/nuc-known_hosts`) and optional host overrides (`~/.ssh/local.conf`, `~/.ssh/nuc-names.conf`).
@@ -85,15 +88,22 @@ Use `pimin [args...]` in PowerShell 7 or Bash to launch Pi with only its built-i
 
 ### Validation
 
-Run the checks that cover your change (see [AGENTS.md](AGENTS.md)):
+Run the checks that cover your change (see [AGENTS.md](AGENTS.md) for component boundaries):
 
 ```bash
-bash scripts/bootstrap/test-bootstrap.sh
+# Cross-platform templates and JS config checks
 node --test tests/*.test.mjs
+
+# From WSL: bootstrap & managed dotfiles (do not run WSL backup tests for bootstrap edits)
+bash scripts/bootstrap/test-bootstrap.sh
+
+# From WSL: individual subsystem checks
 bash tests/winapp/test.sh
 bash tests/credential-agent/run.sh
 bash tests/powershell-ak/run.sh
 bash tests/windows-terminal/run.sh
+
+# From WSL: WSL home backup fast lane
 bash scripts/wsl-backup/test-all fast
 ```
 

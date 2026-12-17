@@ -30,7 +30,6 @@ The setup tests use `WSL_BACKUP_DESTDIR` plus fake `sudo`, Restic, and SQLite ad
 - Ordinary setup installs Linux systemd units without enabling the timer.
 - The Linux scheduler runs backup first, blocks later work after failure/deferral, and owns retention due state atomically.
 - Operator commands forward exact home arguments and adapter failures propagate through `wsl-backup`.
-- Duplicate notifications are suppressed for less than six hours and resume at the boundary.
 - `home/test-gpg-password-command.sh` exercises `home/restic-home-password` with disposable path substitutions and the real root-to-jack identity transition (cached GPG succeeds; locked GPG fails without prompting or fallback).
 
 `home/test.sh` additionally injects failed `du` and source/session `find` commands that still emit plausible output. Both direct retention and prune must fail before any Restic forget/prune call, create a persistent hold, and remain blocked after measurements recover until explicit clearance. The same suite covers missing/malformed baseline state, landmark/session loss, repository identity and latest-snapshot selection across one-off path groups.

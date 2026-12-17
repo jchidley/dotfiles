@@ -15,8 +15,6 @@ The full export intentionally includes plaintext home and may include credential
 
 The primary full export belongs on the Windows internal drive, outside Debian4's VHDX, including through aliases. External copying is separate replication; optional Debian4 replication remains undecided and is not a prerequisite for internal export/recovery work. Storage on the same physical drive protects against logical loss, not failure or loss of that drive.
 
-Capture requires an approved maintenance window and a stopped source distro. Do not automatically terminate Debian4 or wake it for routine polling. The source must remain stopped after capture for archive verification and recovery preparation.
-
 Production full-distro capture requires an approved maintenance window, a stopped source distro, and verified internal Windows storage outside Debian4's VHDX (selected production destination: `C:\WSL-Backups\Debian4\full` on the C: NVMe boot/system disk, outside `C:\WSL\Debian4\ext4.vhdx`). Do not automatically terminate Debian4 or wake it for routine polling. The source must remain stopped after capture for archive verification and recovery preparation.
 
 Capture must copy the stopped source `ext4.vhdx` with exclusive read access to a retained cold VHDX while hashing both sides, keep the source handle open through publication, register only the cold copy under a fresh `FullCapture-*` name, run unfiltered `wsl --export --format tar.gz`, validate gzip and a full archive listing without logging names, and record pre-registration source/clone SHA-256 hashes and archive size/SHA-256 in a schema-3 manifest. Failed partial directories (`.partial`), cold clones, and accepted archives are never cleaned up automatically.
