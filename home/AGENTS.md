@@ -31,8 +31,9 @@ Use concise `AGENTS.md` files as the single vendor-neutral source of project ins
 - Target mutation testing, property-based testing and formal verification
   at consequential invariants.
 - Keep project knowledge and recovery procedures in the repository
-  (`specs/` for invariants, `TODO.md` for outstanding work), not
-  conversation history.
+  (`specs/` for invariants, `issues/` or `TODO.md` for outstanding work,
+  tiered `tests/` for fast discovery and execution), not conversation
+  history.
 
 ## Currently preferred technologies
 
