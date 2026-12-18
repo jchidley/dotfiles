@@ -51,10 +51,10 @@ Start with these defaults regardless of the current shell:
 Work from the canonical project root; if the session started elsewhere,
 tell the user so they can restart it there rather than rely on `cd`.
 
-Run local shell commands in Bash on Linux/WSL and PowerShell 7 (`pwsh.exe`)
-on Windows—never Windows PowerShell 5.1 or Git Bash locally (remote Windows
-hosts may use their available PowerShell version). Keep WSL builds, installs,
-clones and watchers on ext4 under `~/git`, not `/mnt/c`.
+On Windows, run local commands in PowerShell 7 (`pwsh.exe`), never Windows
+PowerShell 5.1 or Git Bash (remote Windows hosts may use their available
+PowerShell). Keep WSL repos, builds, installs and watchers inside WSL on
+the Linux filesystem (`~/git`), never under `/mnt/c`.
 
 Run Python through `uv` or `uvx`; do not invoke bare `python`, `python3` or
 `pip` directly.
