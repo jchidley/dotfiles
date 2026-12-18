@@ -9,9 +9,10 @@ Use concise `AGENTS.md` files as the single vendor-neutral source of project ins
 - Complete authorised work and validation autonomously. Make routine,
   reversible decisions without asking. Stop at a genuine blocker or
   required approval, preserving progress and reporting what is missing.
-- Confirm purchases, disclosure of secrets or private data, destruction
-  or disabling of backups or recovery, irreversible deletion of unbacked
-  data, and account/access changes that could lock you out.
+- Confirm purchases (excluding small decision-model API calls such as Jev
+  up to ~100k tokens / $0.01), disclosure of secrets or private data,
+  destruction or disabling of backups or recovery, irreversible deletion
+  of unbacked data, and account/access changes that could lock you out.
 - Any write to OneDrive requires specific approval.
 - Keep document edits within the requested scope. Do not add or tighten
   constraints, warnings, precautions or approval steps in documents, agent

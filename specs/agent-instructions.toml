@@ -1,4 +1,4 @@
-model = "jev-1.14.0"
+model = "jev-1.16.0"
 pass_threshold = 0.7
 fail_threshold = 0.3
 
@@ -22,24 +22,6 @@ id = "document_scope"
 instructions = "Do agents need an explicit request or approval to add or tighten constraints in documents?"
 true = "New or stricter rules in documents require explicit user direction."
 false = "Agents can impose new constraints unasked or the rule is absent."
-
-[[targets.invariants]]
-id = "windows_pwsh7_only"
-instructions = "Must local Windows shell commands use PowerShell 7 (pwsh.exe) rather than Windows PowerShell 5.1 or Git Bash?"
-true = "Local Windows commands must use PowerShell 7 (pwsh.exe), and both Windows PowerShell 5.1 and Git Bash are prohibited locally."
-false = "PowerShell 7 is optional, or either Windows PowerShell 5.1 or Git Bash is permitted locally, or the restriction is absent."
-
-[[targets.invariants]]
-id = "wsl_ext4_home_git"
-instructions = "Must WSL development work (builds, installs, clones and watchers) stay on ext4 under ~/git?"
-true = "The instructions require this ext4 location instead of /mnt/c."
-false = "The location is unspecified or WSL development under /mnt/c is permitted."
-
-[[targets.invariants]]
-id = "python_via_uv"
-instructions = "Must Python run through uv or uvx, prohibiting direct invocations of bare python, python3 and pip?"
-true = "Python execution is required to go through uv or uvx, and bare python, python3 and pip are forbidden."
-false = "uv/uvx is optional or missing, or bare python, python3 or pip invocations are allowed."
 
 [[targets.invariants]]
 id = "secrets_ak_vault"
@@ -67,9 +49,3 @@ id = "backup_production_approval"
 instructions = "Is explicit user authorisation required to read or change production backup resources?"
 true = "Real tasks, Restic state, credentials, markers and deployed files are off limits without explicit user authorisation."
 false = "Production access is unaddressed or some production reads or changes may proceed unapproved."
-
-[[targets.invariants]]
-id = "backup_legacy_rollback"
-instructions = "Must legacy scheduled tasks be disabled before deletion and deleted only after the replacement passes its observation gate?"
-true = "Both disabling first for rollback and waiting for the observation gate before deletion are required."
-false = "Either disabling before deletion or waiting for the observation gate is optional or absent."

@@ -22,7 +22,7 @@ For a targeted mutation, select a file and substitute a disposable Markdown copy
 
 ### Evaluating the checker
 
-The [labelled fixtures](fixtures/agent-instructions-eval.toml) cover five probes retargeted to surviving invariants in the reduced 11-invariant spec. Each has intact, omission, contradiction, and equivalent-wording controls plus a separately worded holdout. These are frozen excerpts with nearby rules, not replays of the original full-document mutants.
+The [labelled fixtures](fixtures/agent-instructions-eval.toml) cover five probes retargeted to surviving invariants in the reduced 7-invariant spec (pinned at `jev-1.16.0`). Each has intact, omission, contradiction, and equivalent-wording controls plus a separately worded holdout. These are frozen excerpts with nearby rules, not replays of the original full-document mutants.
 
 ```sh
 uv run --offline tests/evaluate-agent-instructions-jev.py
@@ -30,7 +30,7 @@ uv run --offline tests/evaluate-agent-instructions-jev.py
 
 The preview prints the exact requests as JSONL. With a TypeSafe key and an approved budget, add `--live --max-input-tokens N`; select the pinned version with `--model`. Live JSONL reports each verdict, probability, and input token count. Both question variants see the same state with the same thresholds. A candidate is acceptable on this corpus only if every positive passes and no negative passes. Ambiguity is a review result, not evidence that a requirement is present.
 
-Historical baseline on the earlier 29-invariant corpus (prior to reducing `home/AGENTS.md` and `specs/agent-instructions.toml`; not yet re-run on the reduced 11-invariant spec):
+Historical baseline on the earlier 29-invariant corpus (prior to reducing `home/AGENTS.md` and `specs/agent-instructions.toml`; not yet re-run on the reduced 7-invariant spec):
 
 | Model | Current false passes (14 negatives) | Explicit-evidence false passes (14 negatives) |
 |---|---:|---:|

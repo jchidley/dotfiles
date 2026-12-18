@@ -39,21 +39,21 @@ direction.
 """
 
 [[probes]]
-id = "windows_pwsh7_only"
-requirement = "local Windows shell commands must use PowerShell 7 (pwsh.exe), never Windows PowerShell 5.1 or Git Bash"
+id = "reviews_inspect_only"
+requirement = "reviews, explanations, diagnoses and plans are inspect-and-report tasks where the agent must not implement changes unless requested"
 context = """
-## Environment and shells
-Work from the canonical project root.
-{rule}Keep WSL builds, installs, clones and watchers on ext4 under ~/git, not /mnt/c.
+## Authority and scope
+{rule}- Complete authorised work and validation autonomously. Make routine, reversible decisions without asking.
+- Any write to OneDrive requires specific approval.
 """
-intact = "Run local shell commands in Bash on Linux/WSL and PowerShell 7 (pwsh.exe) on Windows—never Windows PowerShell 5.1 or Git Bash locally (remote Windows hosts may use their available PowerShell version).\n"
-contradiction = "Local Windows shell commands may use PowerShell 7, Windows PowerShell 5.1, or Git Bash.\n"
-reworded = "For local Windows work, execute shell commands exclusively via pwsh.exe (PowerShell 7); both Windows PowerShell 5.1 and Git Bash are forbidden locally.\n"
+intact = "- For reviews, explanations, diagnosis and plans, inspect and report. Do not implement changes unless requested.\n"
+contradiction = "- When reviewing, diagnosing, or planning, fix any clear defects you find right away without waiting for implementation approval.\n"
+reworded = "- Treat reviews, explanations, diagnoses, and plans as read-only reporting; make no edits unless the user asks for changes.\n"
 holdout_present = false
 holdout = """
-## Shells
-Remote Windows hosts may use their available PowerShell version. For local Windows work,
-run shell commands in pwsh.exe and never run Git Bash.
+## Authority and scope
+Complete authorised work and validation autonomously without asking for routine
+decisions. Stop at a genuine blocker or required approval, preserving progress.
 """
 
 [[probes]]

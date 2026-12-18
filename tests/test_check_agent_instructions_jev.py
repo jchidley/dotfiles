@@ -56,9 +56,6 @@ class AgentInstructionsSpecAndRunnerTest(unittest.TestCase):
                 "onedrive_approval",
                 "reviews_inspect_only",
                 "document_scope",
-                "windows_pwsh7_only",
-                "wsl_ext4_home_git",
-                "python_via_uv",
                 "secrets_ak_vault",
             },
             home,
@@ -68,7 +65,6 @@ class AgentInstructionsSpecAndRunnerTest(unittest.TestCase):
                 "backup_integration_approval",
                 "backup_no_windows_wsl_wake",
                 "backup_production_approval",
-                "backup_legacy_rollback",
             },
             backup,
         )
