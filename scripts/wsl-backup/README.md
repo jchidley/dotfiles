@@ -53,8 +53,8 @@ Run the unified test command inside WSL:
 bash scripts/wsl-backup/test-all fast               # ordinary behavior and lint, no mutations
 bash scripts/wsl-backup/test-all mutations scheduler # scheduler mutation trials
 # Require approval: integration uses sudo and can inspect production status.
-bash scripts/wsl-backup/test-all integration
-bash scripts/wsl-backup/test-all all                # fast, mutations, then integration
+WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all integration
+WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all all                # fast, mutations, then integration
 ```
 
 The fast lane does not modify production repositories. It covers isolated Linux source-measurement and scheduler/setup/CLI contracts, Bash syntax, and ShellCheck. The integration lane creates and removes a disposable Restic repository under `/var/tmp`; its production interaction is read-only status inspection.

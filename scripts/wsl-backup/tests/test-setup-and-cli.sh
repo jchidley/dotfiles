@@ -108,4 +108,47 @@ code=$?
 set -e
 [[ $code -eq 7 ]] || fail "home exit code was not preserved: $code"
 
+# Exercise the real dispatcher in isolation. Even a missing gate must not
+# reach real tests, recurse into this suite, use sudo or query live status.
+dispatch=$TMP/dispatch
+mkdir -p "$dispatch"/{bin,home,tests}
+cp "$ROOT/test-all" "$dispatch/"
+ln -s "$(command -v bash)" "$dispatch/bin/bash"
+ln -s "$(command -v dirname)" "$dispatch/bin/dirname"
+cat > "$dispatch/probe" <<'PROBE'
+#!/bin/bash
+echo "${0##*/}" >> "$CALL_LOG"
+PROBE
+chmod +x "$dispatch/probe"
+for stub in setup.sh bin/{restic,sudo,shellcheck,wsl-backup} tests/test-setup-and-cli.sh \
+            home/{test-source-measurement,test-scheduler,test-scheduler-mutations,test-gpg-password-command}.sh; do
+  ln -s "$dispatch/probe" "$dispatch/$stub"
+done
+
+check_dispatch() {
+  local lane=$1 allow=$2 expected=$3 code=0
+  : > "$CALL_LOG"
+  (
+    unset WSL_BACKUP_ALLOW_INTEGRATION
+    if [[ $allow != unset ]]; then export WSL_BACKUP_ALLOW_INTEGRATION=$allow; fi
+    PATH="$dispatch/bin" bash "$dispatch/test-all" "$lane"
+  ) > "$TMP/dispatch-out" 2> "$TMP/dispatch-err" || code=$?
+  if [[ $expected == refused ]]; then
+    [[ $code == 2 && ! -s $CALL_LOG ]] || fail "$lane ($allow) did not refuse before dispatch"
+    grep -Fq 'WSL_BACKUP_ALLOW_INTEGRATION=1' "$TMP/dispatch-err" || fail "missing $lane opt-in message"
+  else
+    [[ $code == 0 ]] || fail "$lane ($allow) exited $code"
+    [[ $(<"$CALL_LOG") == "$expected" ]] || fail "unexpected $lane ($allow) dispatch: $(<"$CALL_LOG")"
+  fi
+}
+
+for lane in integration all; do
+  for allow in unset '' 0 true; do check_dispatch "$lane" "$allow" refused; done
+done
+fast_calls=$'shellcheck\ntest-setup-and-cli.sh\ntest-source-measurement.sh\ntest-scheduler.sh'
+integration_calls=$'test-gpg-password-command.sh\nsudo\nsudo\nwsl-backup'
+check_dispatch fast unset "$fast_calls"
+check_dispatch integration 1 "$integration_calls"
+check_dispatch all 1 "$fast_calls"$'\ntest-scheduler-mutations.sh\n'"$integration_calls"
+
 printf 'WSL backup setup/CLI tests passed.\n'

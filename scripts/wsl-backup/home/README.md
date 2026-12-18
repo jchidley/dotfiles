@@ -99,7 +99,7 @@ Use the umbrella runner from inside WSL:
 ```bash
 bash scripts/wsl-backup/test-all fast
 # Require approval: integration uses sudo and can inspect production status.
-bash scripts/wsl-backup/test-all integration
+WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all integration
 ```
 
 The fast lane uses a disposable install root and fake `sudo`, Restic, SQLite, and home-command adapters. The integration lane exercises a real disposable Restic repository and staged restore.

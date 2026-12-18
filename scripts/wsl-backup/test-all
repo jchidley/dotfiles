@@ -16,6 +16,12 @@ case "$LANE" in
 esac
 
 require() { command -v "$1" >/dev/null 2>&1 || { echo "Required test tool is missing: $1" >&2; exit 1; }; }
+require_integration_approval() {
+  if [[ "${WSL_BACKUP_ALLOW_INTEGRATION:-}" != "1" ]]; then
+    echo "Refusing to run integration lane without WSL_BACKUP_ALLOW_INTEGRATION=1 (uses sudo and may inspect production status)." >&2
+    exit 2
+  fi
+}
 
 run_fast() {
   require bash
@@ -68,6 +74,14 @@ case "$LANE" in
     if [[ $# == 2 ]]; then components=("$2"); fi
     run_mutations "${components[@]}"
     ;;
-  integration) run_integration ;;
-  all) run_fast; run_mutations "${components[@]}"; run_integration ;;
+  integration)
+    require_integration_approval
+    run_integration
+    ;;
+  all)
+    require_integration_approval
+    run_fast
+    run_mutations "${components[@]}"
+    run_integration
+    ;;
 esac

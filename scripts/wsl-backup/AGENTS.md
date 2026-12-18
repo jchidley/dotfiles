@@ -8,7 +8,7 @@ Run the smallest test that covers the changed paths. Use mutation tests as targe
 |---|---|
 | Directly affected WSL backup behavior | Run its test under `scripts/wsl-backup/` |
 | WSL backup subsystem-wide gate | `bash scripts/wsl-backup/test-all fast` (from WSL) |
-| WSL backup integration (requires approval: uses sudo and may query production status) | `bash scripts/wsl-backup/test-all integration` (from WSL) |
+| WSL backup integration (requires approval: uses sudo and may query production status) | `WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all integration` (from WSL) |
 
 ## OS ownership boundary
 

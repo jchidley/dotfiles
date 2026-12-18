@@ -9,8 +9,8 @@ bash scripts/wsl-backup/test-all fast
 bash scripts/wsl-backup/test-all mutations scheduler # scheduler mutation suite
 bash scripts/wsl-backup/test-all mutations           # all active mutation suites
 # Require approval: integration uses sudo and can inspect production status.
-bash scripts/wsl-backup/test-all integration
-bash scripts/wsl-backup/test-all all
+WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all integration
+WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all all
 ```
 
 | Lane | Coverage | Production effects |
