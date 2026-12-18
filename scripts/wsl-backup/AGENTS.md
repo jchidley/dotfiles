@@ -2,22 +2,26 @@
 
 ## Commands
 
-Run the smallest test that covers the changed paths. Use mutation tests as targeted strength evidence after changing the protected logic or tests, when test strength is uncertain, or when explicitly requested. Do not run every mutation harness as a routine gate.
-
-| Task | Command |
-|---|---|
-| Directly affected WSL backup behavior | Run its test under `scripts/wsl-backup/` |
-| WSL backup subsystem-wide gate | `bash scripts/wsl-backup/test-all fast` (from WSL) |
-| WSL backup integration (requires approval: uses sudo and may query production status) | `WSL_BACKUP_ALLOW_INTEGRATION=1 bash scripts/wsl-backup/test-all integration` (from WSL) |
+From WSL, run the smallest component test that covers the change. For a
+subsystem-wide check, run `bash scripts/wsl-backup/test-all fast`. Run targeted
+mutations when protected logic or its tests change, when test strength is
+uncertain, or on request; don’t run every harness routinely. See
+[test lanes](TESTING.md#test-lanes) for commands. Both `integration` and `all`
+require user approval before opt-in: they use sudo and may read production status.
 
 ## OS ownership boundary
 
-- Routine Restic backup, status, retention, checks, pruning decisions, due state, and serialization belong inside Linux.
-- Schedule routine Linux work with Linux `systemd` services/timers. Linux timers run only while the distro is running and may reconcile once when it starts naturally.
-- Never create a Windows Scheduled Task, background PowerShell loop, or Windows monitor that invokes `wsl.exe` merely to inspect, poll, schedule, or run routine Linux-owned work.
-- A stopped distro cannot have accumulated Linux-side changes. Preserve `wsl --shutdown`; do not wake WSL to discover that nothing changed.
-- Windows integration is limited to genuinely Windows-owned boundaries: visible consent UI, AC-power state, temporary idle-sleep inhibition, and whole-distro export. A consented Windows action may enter WSL only to execute the exact approved fixed operation, never for polling.
-- Before changing scheduling, classify each operation by owning OS. If Linux can decide and execute it while running, keep both decision and schedule in Linux.
+- Before changing scheduling, classify each operation by owning OS. If Linux
+  can decide and execute it while running, keep both the decision and the
+  schedule in Linux.
+- Use Linux systemd services and timers for routine Restic backup, status,
+  retention, checks, pruning decisions, due state, and serialization. Timers run
+  only while the distro is up and may reconcile once on natural startup.
+- Preserve `wsl --shutdown`: no Windows task, loop, or monitor may invoke
+  `wsl.exe` to inspect, poll, schedule, or run routine Linux-owned work.
+- Limit Windows integration to visible consent UI, AC-power state, temporary
+  idle-sleep inhibition, and whole-distro export. A consented Windows action
+  may enter WSL only for the exact approved fixed operation, never to poll.
 
 ## Production boundaries
 

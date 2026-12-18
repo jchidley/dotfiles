@@ -22,10 +22,9 @@
 - Target mutation testing, property-based testing and formal verification
   at consequential invariants.
 - Explain conflicts with current requirements before changing tests.
-- Keep project knowledge and recovery procedures in the repository.
-  Use concise `AGENTS.md` files as the single vendor-neutral instruction
-  source, `specs/` for invariants, tiered `tests/`, and `issues/` or `TODO.md`
-  for outstanding work.
+- Keep project knowledge and recovery procedures in the repo. Use concise
+  `AGENTS.md` files as the single vendor-neutral instruction source, `specs/`
+  for invariants, tiered `tests/`, and `issues/` or `TODO.md` for open work.
 
 Preferred technologies, regardless of shell:
 

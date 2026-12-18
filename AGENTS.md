@@ -18,9 +18,9 @@ Run the relevant checks from the repository root.
 For `scripts/bootstrap/` or its managed dotfile inputs, run
 `bash scripts/bootstrap/test-bootstrap.sh` from WSL, not the WSL backup tests.
 
-For work under `scripts/wsl-backup/`, read and follow the
-[component instructions](scripts/wsl-backup/AGENTS.md) for checks, OS ownership
-and production boundaries. Integration requires approval.
+For WSL backup work, follow the
+[component instructions](scripts/wsl-backup/AGENTS.md) for checks, OS ownership,
+and production boundaries.
 
 ## Deployment
 
