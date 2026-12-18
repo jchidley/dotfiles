@@ -22,29 +22,29 @@ Use concise `AGENTS.md` files as the single vendor-neutral source of project ins
 ## Engineering defaults
 
 - Build the smallest complete solution. Avoid speculative abstractions and
-  fallbacks. Keep the happy path direct and failures explicit and actionable.
+  fallbacks. Keep the happy path direct and failures explicit and actionable,
+  rather than silently guessing or degrading.
 - Treat Windows and Linux/WSL as first-class environments. Share tooling
   and implementations; minimise platform-specific code.
 - Prefer a functional core and imperative shell. Keep decisions and transformations
   pure and deterministic where practical. Make dependencies explicit and
-  isolate side effects at the edges.
+  isolate side effects at the edges. Do not add layers solely for separation.
 - Identify consequential invariants. Prefer making invalid states
   unrepresentable or enforcing invariants with types, constraints and narrow APIs.
+
+Apply current standards to new work, alterations and replacements within
+scope. Respect existing interfaces and constraints. Changed preferences
+do not invalidate existing work; wider modernisation is separate work.
 
 ## Currently preferred technologies
 
 For consistency, start with these defaults regardless of the current shell:
 
-- Python with `uv` or `uvx` for scripting, automation, data processing,
-  analysis and lightweight utilities.
+- Python for scripting, automation, data processing, analysis and lightweight utilities.
 - Bash for Linux/WSL-specific integration; PowerShell 7 for Windows-specific integration.
 - TypeScript for browsers and the JavaScript ecosystem.
 - Rust for other software, including shared applications and compiled tools.
 - Lean 4 for formal specifications and machine-checked proofs.
-
-Apply current standards to new work, alterations and replacements within
-scope. Respect existing interfaces and constraints. Changed preferences
-do not invalidate existing work; wider modernisation is separate work.
 
 ## Repository conventions
 
@@ -64,12 +64,15 @@ Prefer these conventions so work can continue without prior conversations:
 - Derive tests from requirements and observable behaviour, independently
   of the implementation. Test guarantees where enforced. Prefer strong
   properties over repetitive examples. Do not weaken checks to pass.
-- Use property-based testing, mutation testing or formal verification where
-  useful. State proof assumptions and how the model corresponds to the code.
+- Use targeted mutation testing to check that tests detect the faults they
+  are meant to catch. Focus on plausible defects, especially when changing
+  tests or when their effectiveness is uncertain.
+- Target property-based testing and formal verification at consequential
+  invariants. State proof assumptions and how the model corresponds to the code.
 - Report what passed, failed or was not checked. Distinguish assumptions
   and limitations from what types, tests, static analysis and proofs establish.
 
-## Project roots and shells
+## Environment and shells
 
 Work from the canonical project root. If the session started elsewhere,
 tell the user so they can restart it at the root rather than rely on `cd`.
@@ -79,10 +82,10 @@ automation—never Windows PowerShell 5.1 or Git Bash locally (remote Windows
 hosts may use their available PowerShell version). Keep WSL builds,
 installs, clones and watchers on ext4 under `~/git`, not `/mnt/c`.
 
-Windows tools and recovery kits: `C:\tools`.
-
-Use `uv` or `uvx`-managed Python; do not invoke bare `python`, `python3` or
+Run Python through `uv` or `uvx`; do not invoke bare `python`, `python3` or
 `pip` directly.
+
+Windows tools and recovery kits: `C:\tools`.
 
 ## Secrets (`ak`)
 

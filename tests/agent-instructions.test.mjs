@@ -45,34 +45,54 @@ function createChezmoiFixture(t, os) {
   return { home, chezmoi };
 }
 
-test('global agent instructions are plain static Markdown with required rules', () => {
+test('global instructions are static Markdown without retired integrations', () => {
   const homeAgents = readFileSync(homeAgentsSource, 'utf8');
   // Antigravity enforces a 24,000-byte per-file rule cap.
   assert.ok(Buffer.byteLength(homeAgents, 'utf8') < 24_000, 'global rules must stay under Antigravity 24 KB limit');
   assert.doesNotMatch(homeAgents, /\{\{|\}\}/, 'home/AGENTS.md must remain plain Markdown without template syntax');
 
-  // Check operational guidance independently of Markdown headings and wrapping.
-  const rules = homeAgents.replace(/\s+/g, ' ');
-  assert.match(rules, /Do not implement changes unless requested/);
-  assert.match(rules, /Stop at a genuine blocker/);
-  assert.match(rules, /Do not add or tighten constraints/);
-  assert.match(rules, /consequential invariants/);
-  assert.match(rules, /decisions and transformations pure/);
-  assert.match(rules, /Derive tests from requirements and observable behaviour/);
-  assert.match(rules, /Do not weaken checks/);
-  assert.match(rules, /canonical project root/i);
-  assert.match(rules, /pwsh\.exe/);
-  assert.ok(rules.includes('C:\\tools'), 'Windows tools location is discoverable');
-  assert.match(rules, /~\/git/);
-  assert.match(rules, /do not invoke bare `python`, `python3` or `pip` directly/i);
-  assert.match(rules, /~\/\.config\/ak\/vault\.conf/);
-  assert.match(homeAgents, /ak-get/);
-  assert.match(homeAgents, /Get-AkSecret\.ps1/);
-
   assert.doesNotMatch(homeAgents, /Invoke-WinClipboard|win-clipboard|Invoke-WinOpen|win-open/);
   assert.doesNotMatch(homeAgents, /\bopenai-docs\b/);
   assert.doesNotMatch(homeAgents, /Pi 0\.85\+/);
   assert.doesNotMatch(homeAgents, /\b(?:mutation-testing|property-testing|youtube-transcript|freshen)\b/);
+});
+
+function instructions(path) {
+  return readFileSync(resolve(repoRoot, path), 'utf8').replace(/\s+/g, ' ');
+}
+
+// Check explicit policy clauses, not editorial choices or agent compliance.
+test('global approval boundaries and scope are stated', () => {
+  const rules = instructions(homeAgentsSource);
+  assert.match(rules, /Do not implement changes unless requested/);
+  assert.match(rules, /Stop at a genuine blocker or required approval/);
+  const approvals = rules.match(/- Confirm [^.]+/g)?.join(' ') ?? '';
+  assert.match(approvals, /purchases/);
+  assert.match(approvals, /disclosure of secrets or private data/);
+  assert.match(approvals, /destruction or disabling of backups or recovery/);
+  assert.match(approvals, /irreversible deletion of data not covered by backups/);
+  assert.match(approvals, /account\/access changes that could lock you out/);
+  assert.match(rules, /Any write to OneDrive requires specific approval/);
+  assert.match(rules, /Do not add or tighten constraints/);
+});
+
+test('global instructions identify execution requirements and secret handling limits', () => {
+  const rules = instructions(homeAgentsSource);
+  assert.match(rules, /canonical project root/i);
+  assert.match(rules, /pwsh\.exe/);
+  assert.ok(rules.includes('C:\\tools'), 'Windows tools location is discoverable');
+  assert.match(rules, /~\/git/);
+  assert.match(rules, /`uv` or `uvx`/);
+  assert.match(rules, /do not invoke bare `python`, `python3` or `pip` directly/i);
+  assert.match(rules, /~\/\.config\/ak\/vault\.conf/);
+  const prohibitions = rules.match(/\bNever [^.]+/g)?.join(' ') ?? '';
+  assert.match(prohibitions, /guess another distro/);
+  assert.match(prohibitions, /fall back to Windows Credential Manager/);
+  assert.match(prohibitions, /automate Bitwarden/);
+  assert.match(prohibitions, /print retrieved values/);
+  assert.match(prohibitions, /store them in plaintext/);
+  assert.match(rules, /ak-get/);
+  assert.match(rules, /Get-AkSecret\.ps1/);
 });
 
 for (const os of ['linux', 'windows']) {
@@ -126,4 +146,22 @@ test('chezmoi migrates global agent entrypoints to the one live AGENTS.md', (t) 
     assert.equal(realpathSync(path), realpathSync(canonical), path);
     assert.equal(readFileSync(path, 'utf8'), updated, path);
   }
+});
+
+test('root instructions link to the WSL backup guide and flag integration approval', () => {
+  const root = instructions('AGENTS.md');
+  assert.match(root, /\[[^\]]+\]\(scripts\/wsl-backup\/AGENTS\.md\)/);
+  assert.match(root, /Integration requires approval/);
+});
+
+test('WSL backup guide includes integration, scheduling and recovery guardrails', () => {
+  const guide = instructions('scripts/wsl-backup/AGENTS.md');
+  assert.match(guide, /requires approval[^|]*\| `bash scripts\/wsl-backup\/test-all integration`/i);
+  assert.match(guide, /belong inside Linux/);
+  assert.match(guide, /Never create a Windows Scheduled Task[^.]*wsl\.exe/);
+  assert.match(guide, /Preserve `wsl --shutdown`/);
+  assert.match(guide, /Tests must use disposable repositories, state directories, commands, and scheduler fixtures/);
+  assert.match(guide, /Do not read or change real Scheduled Tasks, production Restic state, credentials, markers, or deployed files/);
+  assert.match(guide, /disable legacy tasks before deleting them/);
+  assert.match(guide, /delete only after the replacement has passed its observation gate/);
 });
