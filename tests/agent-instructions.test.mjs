@@ -51,16 +51,7 @@ test('global agent instructions are plain static Markdown with required rules', 
   assert.ok(Buffer.byteLength(homeAgents, 'utf8') < 24_000, 'global rules must stay under Antigravity 24 KB limit');
   assert.doesNotMatch(homeAgents, /\{\{|\}\}/, 'home/AGENTS.md must remain plain Markdown without template syntax');
 
-  // Essential cross-agent sections are present and retired skills / clipboard helpers are absent.
-  assert.match(homeAgents, /^# Global agent instructions/m);
-  assert.match(homeAgents, /^## Authority and scope/m);
-  assert.match(homeAgents, /^## Engineering defaults/m);
-  assert.match(homeAgents, /^## Verification/m);
-  assert.match(homeAgents, /^## Project roots and shells/m);
-  assert.match(homeAgents, /^## Python execution policy/m);
-  assert.match(homeAgents, /^## Secrets \(`ak`\)/m);
-  assert.match(homeAgents, /^## Windows tools/m);
-
+  // Check operational guidance independently of Markdown headings and wrapping.
   const rules = homeAgents.replace(/\s+/g, ' ');
   assert.match(rules, /Do not implement changes unless requested/);
   assert.match(rules, /Stop at a genuine blocker/);
@@ -69,9 +60,12 @@ test('global agent instructions are plain static Markdown with required rules', 
   assert.match(rules, /decisions and transformations pure/);
   assert.match(rules, /Derive tests from requirements and observable behaviour/);
   assert.match(rules, /Do not weaken checks/);
+  assert.match(rules, /canonical project root/i);
   assert.match(rules, /pwsh\.exe/);
+  assert.ok(rules.includes('C:\\tools'), 'Windows tools location is discoverable');
   assert.match(rules, /~\/git/);
   assert.match(rules, /do not invoke bare `python`, `python3` or `pip` directly/i);
+  assert.match(rules, /~\/\.config\/ak\/vault\.conf/);
   assert.match(homeAgents, /ak-get/);
   assert.match(homeAgents, /Get-AkSecret\.ps1/);
 
