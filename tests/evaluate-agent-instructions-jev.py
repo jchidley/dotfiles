@@ -67,7 +67,7 @@ def build_cases(spec, model):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=MODELS, default=MODELS[0])
+    parser.add_argument("--model", choices=MODELS, help="Override the spec's pinned model.")
     parser.add_argument(
         "--live", action="store_true", help="Send fixture text to TypeSafe."
     )
@@ -82,10 +82,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.live and not api_key:
         parser.error("--live needs TYPESAFE_API_KEY via ak")
     spec = runner.load_spec(runner.SPEC_PATH)
+    model = args.model or spec.model
 
     used = 0
     candidate_misses = 0
-    for inv_id, variant, present, payload, target in build_cases(spec, args.model):
+    for inv_id, variant, present, payload, target in build_cases(spec, model):
         record = {"invariant": inv_id, "variant": variant, "expected_present": present}
         if not args.live:
             print(json.dumps({**record, "payload": payload}))
@@ -117,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(
                 {
                     **record,
-                    "model": args.model,
+                    "model": model,
                     "input_tokens": count,
                     "current": [current.verdict, current.probability],
                     "explicit": [explicit.verdict, explicit.probability],

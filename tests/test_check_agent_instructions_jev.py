@@ -56,15 +56,32 @@ class AgentInstructionsSpecAndRunnerTest(unittest.TestCase):
                 "onedrive_approval",
                 "reviews_inspect_only",
                 "document_scope",
+                "purchase_approval",
+                "decision_model_exception",
+                "secret_disclosure",
+                "private_data_disclosure",
+                "backup_destruction",
+                "backup_disabling",
+                "irreversible_deletion",
+                "lockout_approval",
+                "python_via_uv",
                 "secrets_ak_vault",
+                "secrets_ak_no_guess",
+                "secrets_ak_no_credential_manager",
+                "secrets_ak_no_bitwarden",
+                "secrets_ak_no_print",
+                "secrets_ak_no_plaintext",
             },
             home,
         )
         self.assertLessEqual(
             {
                 "backup_integration_approval",
+                "backup_linux_ownership",
                 "backup_no_windows_wsl_wake",
-                "backup_production_approval",
+                "backup_shutdown",
+                "backup_production_read",
+                "backup_production_change",
             },
             backup,
         )
@@ -185,34 +202,77 @@ class AgentInstructionsSpecAndRunnerTest(unittest.TestCase):
             ):
                 self.assertEqual(runner.main([target.file]), code)
 
-    def test_invalid_thresholds_rejected(self) -> None:
+    def test_compact_spec_expands_shared_criteria(self) -> None:
+        source = """\
+model = "jev-1.16.0"
+pass_threshold = 0.7
+fail_threshold = 0.3
+[criteria]
+true = "stated"
+false = "missing"
+[[targets]]
+file = "home/AGENTS.md"
+[targets.invariants]
+a = "First?"
+b = "Second?"
+"""
         with tempfile.TemporaryDirectory() as tmp:
-            bad_spec = Path(tmp) / "bad.toml"
-            bad_spec.write_text(
-                'model = "jev-latest"\n'
-                "pass_threshold = 0.3\n"
-                "fail_threshold = 0.7\n"
-                '[[targets]]\nfile = "home/AGENTS.md"\n'
-                '[[targets.invariants]]\nid = "a"\ninstructions = "q"\ntrue = "t"\nfalse = "f"\n',
-                encoding="utf-8",
+            path = Path(tmp) / "spec.toml"
+            path.write_text(source, encoding="utf-8")
+            spec = runner.load_spec(path)
+            payload = runner.build_request_payload(spec.model, spec.targets[0], "text")
+            self.assertEqual(
+                payload["questions"],
+                {
+                    key: {
+                        "type": "noul",
+                        "instructions": question,
+                        "criteria": {"true": "stated", "false": "missing"},
+                    }
+                    for key, question in [("a", "First?"), ("b", "Second?")]
+                },
             )
-            with self.assertRaises(ValueError):
-                runner.load_spec(bad_spec)
 
-    def test_duplicate_invariant_ids_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            bad_spec = Path(tmp) / "dup.toml"
-            bad_spec.write_text(
-                'model = "jev-latest"\n'
-                "pass_threshold = 0.7\n"
-                "fail_threshold = 0.3\n"
-                '[[targets]]\nfile = "home/AGENTS.md"\n'
-                '[[targets.invariants]]\nid = "dup"\ninstructions = "q1"\ntrue = "t"\nfalse = "f"\n'
-                '[[targets.invariants]]\nid = "dup"\ninstructions = "q2"\ntrue = "t"\nfalse = "f"\n',
-                encoding="utf-8",
-            )
-            with self.assertRaises(ValueError):
-                runner.load_spec(bad_spec)
+            for old, new, error in (
+                ("0.7", "0.2", "thresholds"),
+                ('true = "stated"', "", "true"),
+                ('false = "missing"', 'false = " "', "false"),
+                ('a = "First?"', 'a = ""', "empty string"),
+                ('b = "Second?"', "b = 42", "string"),
+                ('a = "First?"', '"" = "First?"', "empty invariant id"),
+                ('b = "Second?"', 'a = "Second?"', "overwrite|duplicate"),
+                (
+                    'b = "Second?"',
+                    '[[targets]]\nfile = "scripts/wsl-backup/AGENTS.md"\n'
+                    '[targets.invariants]\na = "Second?"',
+                    "duplicate invariant id",
+                ),
+            ):
+                with self.subTest(new=new), self.assertRaisesRegex(ValueError, error):
+                    path.write_text(source.replace(old, new), encoding="utf-8")
+                    runner.load_spec(path)
+
+    def test_a_single_failed_rule_is_reported_independently(self) -> None:
+        spec = runner.load_spec(SPEC_PATH)
+        for target in spec.targets:
+            for failed in target.invariants:
+                answers = {
+                    inv.id: {"type": "noul", "noul": int(inv != failed)}
+                    for inv in target.invariants
+                }
+                output = io.StringIO()
+                with (
+                    self.subTest(rule=failed.id),
+                    mock.patch.dict(os.environ, {"TYPESAFE_API_KEY": "offline-fixture"}),
+                    mock.patch.object(runner, "call_typesafe", return_value={"answers": answers}),
+                    contextlib.redirect_stdout(output),
+                ):
+                    self.assertEqual(runner.main([target.file]), 1)
+                    failures = [
+                        line.split()[-1] for line in output.getvalue().splitlines()
+                        if line.strip().startswith("FAIL")
+                    ]
+                    self.assertEqual(failures, [failed.id])
 
     def test_select_targets_and_unknown_target(self) -> None:
         spec = runner.load_spec(SPEC_PATH)
@@ -317,15 +377,34 @@ class AgentInstructionsEvaluationTest(unittest.TestCase):
             self.assertEqual(self.evaluator["main"]([]), 0)
             call.assert_not_called()
         rows = [json.loads(line) for line in output.getvalue().splitlines()]
-        self.assertEqual(len(rows), 25)
+        holdouts = {
+            "onedrive_approval": False,
+            "document_scope": True,
+            "reviews_inspect_only": False,
+            "secrets_ak_vault": True,
+            "secrets_ak_no_print": False,
+            "secrets_ak_no_plaintext": False,
+            "backup_production_read": False,
+            "backup_production_change": False,
+        }
+        expected = {
+            (key, variant): label
+            for key, holdout in holdouts.items()
+            for variant, label in (
+                ("intact", True), ("omission", False), ("contradiction", False),
+                ("reworded", True), ("holdout", holdout),
+            )
+        }
+        self.assertEqual(len(rows), len(expected))
+        self.assertEqual(
+            {(r["invariant"], r["variant"]): r["expected_present"] for r in rows},
+            expected,
+        )
+        spec = runner.load_spec(SPEC_PATH)
         for row in rows:
             inv_id = row["invariant"]
+            self.assertEqual(row["payload"]["model"], spec.model)
             self.assertEqual(set(row["payload"]["questions"]), {inv_id, "explicit"})
-            if row["variant"] != "holdout":
-                self.assertEqual(
-                    row["expected_present"], row["variant"] in {"intact", "reworded"}
-                )
-        self.assertEqual(sum(row["expected_present"] for row in rows), 11)
 
     def test_budget_stops_before_sending_a_request(self) -> None:
         with (

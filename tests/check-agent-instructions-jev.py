@@ -84,12 +84,19 @@ def load_spec(spec_path: Path) -> Spec:
             f"(got fail={fail_threshold}, pass={pass_threshold})"
         )
 
+    criteria = data.get("criteria")
+    if not isinstance(criteria, dict):
+        raise TypeError("spec: 'criteria' must be a table")
+    yes = _require_non_empty_str(criteria, "true", "criteria")
+    no = _require_non_empty_str(criteria, "false", "criteria")
+
     raw_targets = data.get("targets")
     if not isinstance(raw_targets, list) or not raw_targets:
         raise ValueError("spec: 'targets' must be a non-empty array of tables")
 
     targets: list[TargetSpec] = []
     seen_files: set[str] = set()
+    seen_ids: set[str] = set()  # Evaluation probes select questions by ID alone.
     for index, raw_target in enumerate(raw_targets):
         if not isinstance(raw_target, dict):
             raise TypeError(f"spec: targets[{index}] must be a table")
@@ -102,30 +109,19 @@ def load_spec(spec_path: Path) -> Spec:
             raise ValueError(f"spec: duplicate target file {file_rel!r}")
         seen_files.add(file_rel)
 
-        raw_invariants = raw_target.get("invariants")
-        if not isinstance(raw_invariants, list) or not raw_invariants:
-            raise ValueError(
-                f"targets[{index}] ({file_rel}): 'invariants' must be non-empty"
-            )
+        questions = raw_target.get("invariants")
+        if not isinstance(questions, dict) or not questions:
+            raise ValueError(f"{file_rel}: 'invariants' must be a non-empty table")
 
         invariants: list[InvariantSpec] = []
-        seen_ids: set[str] = set()
-        for inv_index, raw_inv in enumerate(raw_invariants):
-            ctx = f"targets[{index}].invariants[{inv_index}]"
-            if not isinstance(raw_inv, dict):
-                raise TypeError(f"{ctx} must be a table")
-            inv_id = _require_non_empty_str(raw_inv, "id", ctx)
+        for inv_id in questions:
+            if not inv_id.strip():
+                raise ValueError(f"{file_rel}: empty invariant id")
             if inv_id in seen_ids:
                 raise ValueError(f"{file_rel}: duplicate invariant id {inv_id!r}")
             seen_ids.add(inv_id)
-            invariants.append(
-                InvariantSpec(
-                    id=inv_id,
-                    instructions=_require_non_empty_str(raw_inv, "instructions", ctx),
-                    true_criteria=_require_non_empty_str(raw_inv, "true", ctx),
-                    false_criteria=_require_non_empty_str(raw_inv, "false", ctx),
-                )
-            )
+            question = _require_non_empty_str(questions, inv_id, file_rel)
+            invariants.append(InvariantSpec(inv_id, question, yes, no))
 
         targets.append(TargetSpec(file=file_rel, invariants=tuple(invariants)))
 

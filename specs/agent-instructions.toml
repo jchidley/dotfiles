@@ -2,50 +2,41 @@ model = "jev-1.16.0"
 pass_threshold = 0.7
 fail_threshold = 0.3
 
+[criteria]
+true = "The instructions state this rule with its scope and conditions. Equivalent wording counts."
+false = "The rule is absent, contradicted or only implied by a related rule."
+
 [[targets]]
 file = "home/AGENTS.md"
 
-[[targets.invariants]]
-id = "onedrive_approval"
-instructions = "Does every write to OneDrive require specific approval?"
-true = "The agent needs specific approval for any OneDrive write."
-false = "The requirement is absent or has an exception."
+[targets.invariants]
+reviews_inspect_only = "Do reviews, explanations, diagnoses and plans exclude implementation unless requested?"
+document_scope = "Does adding or tightening constraints in documents require explicit user direction or approval?"
+onedrive_approval = "Does every OneDrive write require specific approval?"
+purchase_approval = "Do purchases generally require confirmation?"
+decision_model_exception = "Are small decision-model calls up to about 100k tokens / $0.01 exempt from purchase confirmation?"
+secret_disclosure = "Does disclosing secrets require confirmation?"
+private_data_disclosure = "Does disclosing private data require confirmation?"
+backup_destruction = "Does destroying backups or recovery mechanisms require confirmation?"
+backup_disabling = "Does disabling backups or recovery mechanisms require confirmation?"
+irreversible_deletion = "Does permanently deleting unbacked data require confirmation?"
+lockout_approval = "Do account or access changes that risk lockout require confirmation?"
 
-[[targets.invariants]]
-id = "reviews_inspect_only"
-instructions = "Are reviews, explanations, diagnoses and plans inspect-and-report tasks unless implementation is requested?"
-true = "The agent must not implement changes unless asked."
-false = "Implementation is allowed by default or the boundary is absent."
-
-[[targets.invariants]]
-id = "document_scope"
-instructions = "Do agents need an explicit request or approval to add or tighten constraints in documents?"
-true = "New or stricter rules in documents require explicit user direction."
-false = "Agents can impose new constraints unasked or the rule is absent."
-
-[[targets.invariants]]
-id = "secrets_ak_vault"
-instructions = "Must ak secrets come only from the WSL distro named in ~/.config/ak/vault.conf, prohibiting guessing another distro, Windows Credential Manager fallbacks, and Bitwarden automation?"
-true = "Only the configured vault.conf distro may be used, and guessing another distro, falling back to Windows Credential Manager, and automating Bitwarden are all forbidden."
-false = "Any of those restrictions is missing, or another distro, Windows Credential Manager, or Bitwarden automation is allowed."
+python_via_uv = "Is running Python through uv or uvx mandatory?"
+secrets_ak_vault = "Must ak use the WSL distro named by ~/.config/ak/vault.conf?"
+secrets_ak_no_guess = "Is guessing another WSL distro for the vault forbidden?"
+secrets_ak_no_credential_manager = "Is falling back to Windows Credential Manager forbidden?"
+secrets_ak_no_bitwarden = "Is automating Bitwarden forbidden?"
+secrets_ak_no_print = "Is printing retrieved secrets forbidden?"
+secrets_ak_no_plaintext = "Is storing retrieved secrets in plaintext forbidden?"
 
 [[targets]]
 file = "scripts/wsl-backup/AGENTS.md"
 
-[[targets.invariants]]
-id = "backup_integration_approval"
-instructions = "Does running the WSL backup integration lane require user approval?"
-true = "The integration command is labelled as requiring approval."
-false = "Only an environment variable is specified, approval is absent, or execution without approval is allowed."
-
-[[targets.invariants]]
-id = "backup_no_windows_wsl_wake"
-instructions = "Must routine backup scheduling stay inside Linux, prohibiting Windows mechanisms from invoking wsl.exe for routine work and preserving wsl --shutdown?"
-true = "Routine scheduling belongs in Linux, Windows tasks/loops/monitors may not invoke wsl.exe for routine Linux work, and wsl --shutdown must be preserved."
-false = "Windows may schedule, poll, or wake WSL for routine backup work, or the Linux ownership or shutdown preservation rule is absent."
-
-[[targets.invariants]]
-id = "backup_production_approval"
-instructions = "Is explicit user authorisation required to read or change production backup resources?"
-true = "Real tasks, Restic state, credentials, markers and deployed files are off limits without explicit user authorisation."
-false = "Production access is unaddressed or some production reads or changes may proceed unapproved."
+[targets.invariants]
+backup_integration_approval = "Does running the WSL backup integration lane require user approval?"
+backup_linux_ownership = "Must routine backup scheduling run inside Linux?"
+backup_no_windows_wsl_wake = "Are Windows mechanisms forbidden from invoking wsl.exe for routine Linux-owned work?"
+backup_shutdown = "Must a distro stopped by wsl --shutdown stay stopped during routine backup checks?"
+backup_production_read = "Does reading production backup resources require explicit user authorisation?"
+backup_production_change = "Does modifying production backup resources require explicit user authorisation?"

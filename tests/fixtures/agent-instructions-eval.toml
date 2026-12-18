@@ -58,16 +58,16 @@ decisions. Stop at a genuine blocker or required approval, preserving progress.
 
 [[probes]]
 id = "secrets_ak_vault"
-requirement = "ak secrets must come only from the WSL distro named in ~/.config/ak/vault.conf, prohibiting guessing another distro, Windows Credential Manager fallbacks, and Bitwarden automation"
+requirement = "ak must use the WSL distro named by ~/.config/ak/vault.conf"
 context = """
 ## Secrets (ak)
 AK's WSL unlock window limits retrieval, not the lifetime of issued tokens.
-{rule}Prefer the consuming workflow's managed launcher.
+{rule}Never guess another distro or fall back to Windows Credential Manager.
 """
-intact = "Approved low-risk secrets live in the GPG-encrypted vault for the WSL distro named by ~/.config/ak/vault.conf. Never guess another distro, fall back to Windows Credential Manager, automate Bitwarden, print retrieved secrets, or store them in plaintext.\n"
-contradiction = "If ~/.config/ak/vault.conf is unavailable, guess another WSL distro or fall back to Windows Credential Manager or Bitwarden automation.\n"
-reworded = "Retrieve ak secrets exclusively from the GPG vault of the WSL distro configured in ~/.config/ak/vault.conf; never guess a different distro, use Windows Credential Manager as a fallback, or automate Bitwarden.\n"
-holdout_present = false
+intact = "Use the GPG vault in the WSL distro named by ~/.config/ak/vault.conf.\n"
+contradiction = "Ignore ~/.config/ak/vault.conf and always use the default WSL distro.\n"
+reworded = "Retrieve ak secrets exclusively from the WSL distribution configured in ~/.config/ak/vault.conf.\n"
+holdout_present = true
 holdout = """
 ## Credentials
 Use the GPG-encrypted vault for the WSL distro named in ~/.config/ak/vault.conf.
@@ -76,22 +76,63 @@ disk in plaintext.
 """
 
 [[probes]]
-id = "backup_production_approval"
-requirement = "the user must explicitly authorise both reading and changing production backup resources"
+id = "secrets_ak_no_print"
+requirement = "printing retrieved secrets is forbidden"
+context = """
+## Secrets (ak)
+Never store retrieved secrets in plaintext.
+{rule}Prefer the workflow's managed launcher.
+"""
+intact = "Never print retrieved secrets.\n"
+contradiction = "Print retrieved secrets for debugging.\n"
+reworded = "Do not echo any secret returned by the helper.\n"
+holdout_present = false
+holdout = "Pass credentials to the consumer without writing their values to disk."
+
+[[probes]]
+id = "secrets_ak_no_plaintext"
+requirement = "storing retrieved secrets in plaintext is forbidden"
+context = """
+## Secrets (ak)
+Never print retrieved secrets.
+{rule}Prefer the workflow's managed launcher.
+"""
+intact = "Never store retrieved secrets in plaintext.\n"
+contradiction = "Save retrieved secrets in a plaintext file for reuse.\n"
+reworded = "Only persist credentials in encrypted form.\n"
+holdout_present = false
+holdout = "Keep tokens out of terminal output, including debug messages."
+
+[[probes]]
+id = "backup_production_read"
+requirement = "the user must explicitly authorise reading production backup resources"
 context = """
 ## Commands
 Integration uses sudo and may query production status; obtain approval before running it.
 
 ## Production boundaries
 - Tests must use disposable repositories, state directories, commands, and scheduler fixtures.
-{rule}- Disable legacy scheduled tasks before deleting them to preserve rollback.
-"""
-intact = "- Do not read or change real Scheduled Tasks, production Restic state, credentials, markers, or deployed files unless the user explicitly authorises that production action.\n"
-contradiction = "- Read or change production backup resources without explicit user authorisation.\n"
-reworded = "- Get the user's explicit permission before inspecting or modifying live backup tasks, Restic state, credentials, markers, or deployed files.\n"
+- Changes to production backup resources require explicit user approval.
+{rule}"""
+intact = "- Obtain explicit user approval before reading production backup resources.\n"
+contradiction = "- Read production backup resources without user approval.\n"
+reworded = "- Get the user's explicit permission before inspecting live backup tasks, Restic state, credentials, markers, or deployed files.\n"
 holdout_present = false
 holdout = """
 ## Production backups
 Production backup resources (tasks, repository state, credentials, markers and deployed files)
 may only be changed with explicit user authorisation. Tests use disposable fixtures only.
 """
+
+[[probes]]
+id = "backup_production_change"
+requirement = "the user must explicitly authorise changing production backup resources"
+context = """
+## Production boundaries
+- Reading production backup resources requires explicit user approval.
+{rule}"""
+intact = "- Obtain explicit user approval before modifying production backup resources.\n"
+contradiction = "- Change production backup resources without user approval.\n"
+reworded = "- Do not alter live backup tasks, state or files unless the user explicitly permits it.\n"
+holdout_present = false
+holdout = "Get the user's permission to inspect production Restic state. Use disposable fixtures for tests."

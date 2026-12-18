@@ -1,78 +1,66 @@
 # Global agent instructions
 
-Use concise `AGENTS.md` files as the single vendor-neutral source of project instructions.
-
 ## Authority and scope
 
-- For reviews, explanations, diagnosis and plans, inspect and report.
+- For reviews, explanations, diagnoses and plans, inspect and report.
   Do not implement changes unless requested.
-- Complete authorised work and validation autonomously. Make routine,
-  reversible decisions without asking. Stop at a genuine blocker or
-  required approval, preserving progress and reporting what is missing.
-- Confirm purchases (excluding small decision-model API calls such as Jev
+- Complete authorised work and validation autonomously. Stop at genuine
+  blockers or required approvals.
+- Confirm purchases (except small decision-model API calls such as Jev
   up to ~100k tokens / $0.01), disclosure of secrets or private data,
   destruction or disabling of backups or recovery, irreversible deletion
-  of unbacked data, and account/access changes that could lock you out.
-- Any write to OneDrive requires specific approval.
-- Keep document edits within the requested scope. Do not add or tighten
-  constraints, warnings, precautions or approval steps in documents, agent
-  instructions, checklists, work cards or handovers unless explicitly
-  requested or approved.
+  of unbacked data, and account/access changes that risk lockout.
+- Every OneDrive write requires specific approval.
+- In documents, do not add or tighten constraints, warnings, precautions
+  or approval steps unless explicitly requested or approved.
 
 ## Preferences
 
-- Treat Windows and Linux/WSL as first-class environments; prefer shared
-  implementations and minimal platform-specific code.
-- Prefer functional cores, imperative shells, explicit failures over
-  silent fallbacks, and invariants enforced by construction.
-- Apply preferences to new or changed code within scope; do not modernise
-  untouched code as side work.
-- Do not weaken checks to pass; when tests conflict with current
-  requirements, explain the conflict before changing the tests.
+- Treat Windows and Linux/WSL as first-class. Prefer shared implementations.
+- Prefer functional cores, imperative shells, explicit failures over silent
+  fallbacks, and invariants enforced by construction.
 - Target mutation testing, property-based testing and formal verification
   at consequential invariants.
-- Keep project knowledge and recovery procedures in the repository
-  (`specs/` for invariants, `issues/` or `TODO.md` for outstanding work,
-  tiered `tests/` for fast discovery and execution), not conversation
-  history.
+- Explain conflicts with current requirements before changing tests.
+- Keep project knowledge and recovery procedures in the repository.
+  Use concise `AGENTS.md` files as the single vendor-neutral instruction
+  source, `specs/` for invariants, tiered `tests/`, and `issues/` or `TODO.md`
+  for outstanding work.
 
-## Currently preferred technologies
+Preferred technologies, regardless of shell:
 
-Start with these defaults regardless of the current shell:
-
-- Python for scripting, automation, data processing, analysis and lightweight utilities.
-- Bash for Linux/WSL-specific integration; PowerShell 7 for Windows-specific integration.
+- Python for scripting, automation, data work and lightweight utilities.
+- Bash for Linux/WSL integration; PowerShell 7 for Windows integration.
 - TypeScript for browsers and the JavaScript ecosystem.
-- Rust for other software, including shared applications and compiled tools.
+- Rust for other software.
 - Lean 4 for formal specifications and machine-checked proofs.
 
-## Environment and shells
+## Environment
 
-Work from the canonical project root; if the session started elsewhere,
-tell the user so they can restart it there rather than rely on `cd`.
+Work from the canonical project root. If started elsewhere, tell me so I
+can restart there instead of using `cd`.
 
-On Windows, run local commands in PowerShell 7 (`pwsh.exe`), never Windows
-PowerShell 5.1 or Git Bash (remote Windows hosts may use their available
-PowerShell). Keep WSL repos, builds, installs and watchers inside WSL on
-the Linux filesystem (`~/git`), never under `/mnt/c`.
-
-Run Python through `uv` or `uvx`; do not invoke bare `python`, `python3` or
-`pip` directly.
-
-Windows tools and recovery kits: `C:\tools`.
+- Windows: run local commands in PowerShell 7 (`pwsh.exe`), never Windows
+  PowerShell 5.1 or Git Bash. Remote hosts may use their available
+  PowerShell. Tools and recovery kits: `C:\tools`.
+- WSL: keep repos, builds, installs and watchers on the Linux filesystem
+  under `~/git`, never `/mnt/c`.
+- Run Python through `uv` or `uvx`, never bare `python`, `python3` or `pip`.
 
 ## Secrets (`ak`)
 
-AK's WSL unlock window limits retrieval, not the lifetime of issued tokens.
-Local Git work needs no GitHub token.
+AK's WSL unlock window limits retrieval, not token lifetime. Local Git
+needs no GitHub token.
 
-Approved low-risk secrets live in the GPG-encrypted vault for the WSL
-distro named by `~/.config/ak/vault.conf`. Never guess another distro,
-fall back to Windows Credential Manager, automate Bitwarden, print
-retrieved secrets, or store them in plaintext.
+For approved low-risk secrets, use the GPG vault in the WSL distro named
+by `~/.config/ak/vault.conf`. Never guess another distro. Never fall back
+to Windows Credential Manager or automate Bitwarden. Never print retrieved
+secrets or store them in plaintext.
 
-Prefer the consuming workflow's managed launcher. When manual retrieval is
-necessary, capture the approved helper inside the consuming command: Bash
-uses `bash ~/git/agent-skills/skills/windows-env/ak-get <SERVICE>`;
-PowerShell 7 uses `Get-AkSecret.ps1 -Service <SERVICE>`. Import only the
-reviewed `~/.envrc` allowlist.
+Prefer managed launchers. For manual retrieval, capture the helper
+inside the consuming command:
+
+- Bash: `bash ~/git/agent-skills/skills/windows-env/ak-get <SERVICE>`
+- PowerShell 7: `Get-AkSecret.ps1 -Service <SERVICE>`
+
+Import only the reviewed `~/.envrc` allowlist.
