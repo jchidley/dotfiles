@@ -32,29 +32,77 @@ machine-wide startup instructions.
   Avoid speculative generality, compatibility, configuration, fallbacks
   and abstractions.
 
+- Windows and Linux/WSL are both first-class development environments.
+  Prefer shared infrastructure, tooling and implementations across
+  environments and projects. Keep platform-specific integration minimal
+  and avoid duplicating shared behaviour.
+
+- Prefer a functional core and imperative shell. Keep decisions and
+  transformations pure and deterministic where practical, including
+  policies and state transitions. Make dependencies explicit and isolate
+  I/O, mutation and other effects at the edges. Do not introduce layers
+  solely to achieve this separation.
+
 - Identify the consequential invariants of the behaviour being changed.
   Prefer making invalid states unrepresentable or enforcing invariants
   through types, constraints and narrow APIs.
 
-- Keep decisions and transformations pure where practical. Make dependencies
-  explicit and isolate I/O, mutation and other effects at the edges.
-  Do not introduce layers solely to achieve this separation.
+- Prefer implementations that make correctness inexpensive to establish,
+  regressions easy to detect and consequential properties independently
+  verifiable.
 
 - Derive tests from requirements and observable behaviour, independently
   of the implementation. Prefer a few strong properties over many
-  repetitive examples, test guarantees at the boundaries that enforce
-  them, and use property-based or mutation testing where it adds
-  confidence. Do not weaken checks merely to make changes pass.
+  repetitive examples. Test guarantees at the boundaries that enforce
+  them. Use property-based testing, mutation testing or formal verification
+  where they add confidence. Do not weaken checks merely to make changes
+  pass.
 
 - Keep the happy path direct. Add defensive handling in proportion to the
   consequences of failure, and fail early with an actionable error rather
   than silently guessing or degrading.
+
+- Prefer solutions that another agent or person can understand, modify
+  and verify without relying on the original conversation, agent-specific
+  capabilities or undocumented environment state.
+
+## Currently preferred technologies
+
+Use these defaults for consistency across projects, environments and
+coding agents rather than reconsidering technology choices for each task.
+The current command shell does not determine the implementation language.
+
+- Python with `uv` or `uvx` for scripting, automation, data processing,
+  analysis and lightweight utilities.
+- Bash for integration specific to Linux/WSL and PowerShell 7 for
+  integration specific to Windows.
+- TypeScript for browser development and the JavaScript ecosystem.
+- Rust for other software, including substantial utilities, applications
+  and shared cross-platform components.
+- Lean 4 for formal specification and machine-checked proofs where
+  appropriate.
+
+## Application of engineering standards
+
+Apply current standards to new work, additions, alterations and
+replacements, proportionately to the scope of the work. Account for
+existing interfaces and operational constraints without perpetuating
+obsolete practices solely for consistency.
+
+Changes to standards do not invalidate existing implementations. Assess
+them on correctness, reliability, security and fitness for purpose.
+Treat wider modernisation or reimplementation as a separate, deliberate
+activity.
 
 ## Verification
 
 Check the result against the request, consequential invariants and applicable
 project checks. Run the smallest sufficient validation. Distinguish verified
 results from assumptions, limitations and checks not performed.
+
+Be precise about what is established by construction, static analysis,
+testing or formal proof. State the assumptions behind a proof and how
+the formal model corresponds to the implementation.
 
 ## Project roots and shells
 
