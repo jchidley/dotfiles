@@ -22,11 +22,12 @@ for (const os of ['linux', 'windows']) {
     }
     const fresh = render();
     assert.equal(fresh.defaultProvider, 'openai');
-    assert.equal(fresh.defaultModel, 'gpt-6.2-sol');
+    assert.equal(fresh.defaultModel, 'gpt-6.3-astra');
+    assert.deepEqual(fresh.modelThinkingLevels, { 'openai/gpt-6.3-astra': 'medium' });
     assert.equal(fresh.defaultThinkingLevel, 'high');
     assert.equal('lastChangelogVersion' in fresh, false);
     assert.deepEqual(fresh.enabledModels, [
-      'openai/gpt-6.2-sol', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra', 'openai/gpt-6.3-astra',
+      'openai/gpt-6.3-astra', 'openai/gpt-6.2-sol',
     ]);
     assert.deepEqual(fresh.defaultTools, os === 'windows'
       ? ['read', 'powershell', 'edit', 'write', 'codemode'] : ['+codemode']);

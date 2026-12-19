@@ -10,8 +10,11 @@
   "lastChangelogVersion": {{ $liveSettings.lastChangelogVersion | toJson }},
 {{- end }}
   "defaultProvider": "openai",
-  "defaultModel": "gpt-6.2-sol",
+  "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "high",
+  "modelThinkingLevels": {
+    "openai/gpt-6.3-astra": "medium"
+  },
   "defaultTools": [
 {{- if eq .chezmoi.os "windows" }}
     "read",
@@ -72,10 +75,8 @@
 {{- end }}
   ],
   "enabledModels": [
-    "openai/gpt-6.2-sol",
-    "openai/gpt-6-luna",
-    "openai/gpt-6.1-terra",
-    "openai/gpt-6.3-astra"
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.2-sol"
   ],
   "hideThinkingBlock": true,
 {{- if hasKey $liveSettings "deviceId" }}
