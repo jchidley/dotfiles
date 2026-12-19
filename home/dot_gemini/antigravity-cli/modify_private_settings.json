@@ -12,17 +12,57 @@
 {{- if eq .chezmoi.os "windows" -}}
   {{- $desiredCommand = "node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs" -}}
 {{- end -}}
-{{- $existing := get $config "statusLine" -}}
-{{- if and (kindIs "map" $existing) (eq (get $existing "type") "command") (eq (get $existing "command") $desiredCommand) (eq (get $existing "enabled") true) -}}
+{{- $desiredModel := "Orchestrator (Neon)" -}}
+{{- $desiredPlanner := "Gemini Neon (High)" -}}
+{{- $desiredExecutor := "Gemini Helium (XHigh)" -}}
+{{- $existingStatusLine := get $config "statusLine" -}}
+{{- $statusLineOk := false -}}
+{{- if kindIs "map" $existingStatusLine -}}
+  {{- $slType := get $existingStatusLine "type" -}}
+  {{- $slCommand := get $existingStatusLine "command" -}}
+  {{- $slEnabled := get $existingStatusLine "enabled" -}}
+  {{- if and (kindIs "string" $slType) (kindIs "string" $slCommand) (kindIs "bool" $slEnabled) -}}
+    {{- if and (eq $slType "command") (eq $slCommand $desiredCommand) (eq $slEnabled true) -}}
+      {{- $statusLineOk = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $existingModel := get $config "model" -}}
+{{- $modelOk := false -}}
+{{- if kindIs "string" $existingModel -}}
+  {{- if eq $existingModel $desiredModel -}}
+    {{- $modelOk = true -}}
+  {{- end -}}
+{{- end -}}
+{{- $existingOrchestrator := get $config "orchestrator" -}}
+{{- $orchestratorOk := false -}}
+{{- if kindIs "map" $existingOrchestrator -}}
+  {{- $orchPlanner := get $existingOrchestrator "planner" -}}
+  {{- $orchExecutor := get $existingOrchestrator "executor" -}}
+  {{- if and (kindIs "string" $orchPlanner) (kindIs "string" $orchExecutor) -}}
+    {{- if and (eq $orchPlanner $desiredPlanner) (eq $orchExecutor $desiredExecutor) -}}
+      {{- $orchestratorOk = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $statusLineOk $modelOk $orchestratorOk -}}
   {{- $original -}}
 {{- else -}}
   {{- $nextStatusLine := dict -}}
-  {{- if kindIs "map" $existing -}}
-    {{- $nextStatusLine = merge $nextStatusLine $existing -}}
+  {{- if kindIs "map" $existingStatusLine -}}
+    {{- $nextStatusLine = merge $nextStatusLine $existingStatusLine -}}
   {{- end -}}
   {{- $_ := set $nextStatusLine "type" "command" -}}
   {{- $_ := set $nextStatusLine "command" $desiredCommand -}}
   {{- $_ := set $nextStatusLine "enabled" true -}}
   {{- $_ := set $config "statusLine" $nextStatusLine -}}
+  {{- $_ := set $config "model" $desiredModel -}}
+  {{- $nextOrchestrator := dict -}}
+  {{- if kindIs "map" $existingOrchestrator -}}
+    {{- $nextOrchestrator = merge $nextOrchestrator $existingOrchestrator -}}
+  {{- end -}}
+  {{- $_ := set $nextOrchestrator "planner" $desiredPlanner -}}
+  {{- $_ := set $nextOrchestrator "executor" $desiredExecutor -}}
+  {{- $_ := set $config "orchestrator" $nextOrchestrator -}}
   {{- toPrettyJson $config -}}
 {{- end -}}

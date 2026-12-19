@@ -15,6 +15,11 @@ const expectedCommands = {
   linux: 'PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin" node "$HOME/.local/bin/agy-statusline.mjs"',
   windows: 'node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs',
 };
+const expectedModel = 'Orchestrator (Neon)';
+const expectedOrchestrator = {
+  planner: 'Gemini Neon (High)',
+  executor: 'Gemini Helium (XHigh)',
+};
 
 function fixture(t, os = 'linux') {
   const root = mkdtempSync(join(tmpdir(), 'agy-statusline-'));
@@ -61,6 +66,8 @@ for (const os of ['linux', 'windows']) {
     const first = f.applySettings();
     assert.equal(first.status, 0, first.stderr);
     assert.deepEqual(f.readSettingsJson(), {
+      model: expectedModel,
+      orchestrator: expectedOrchestrator,
       statusLine: {
         type: 'command',
         command: expectedCommands[os],
@@ -75,12 +82,18 @@ for (const os of ['linux', 'windows']) {
     assert.equal(f.readSettingsRaw(), rendered);
   });
 
-  test(`chezmoi merges statusLine into existing ${os} settings.json while preserving unrelated keys and options`, (t) => {
+  test(`chezmoi merges statusLine, model, and orchestrator into existing ${os} settings.json while preserving unrelated keys and options`, (t) => {
     const f = fixture(t, os);
     f.writeSettings(JSON.stringify({
       theme: 'dark',
       mcpServers: { local: { command: 'echo' } },
       permissions: { allow: ['read'] },
+      model: 'Gemini Carbon (High)',
+      orchestrator: {
+        planner: 'Gemini Carbon (High)',
+        executor: 'Gemini Hydrogen (High)',
+        customNote: 'keep',
+      },
       statusLine: {
         type: 'command',
         command: 'node old.mjs',
@@ -96,6 +109,12 @@ for (const os of ['linux', 'windows']) {
       theme: 'dark',
       mcpServers: { local: { command: 'echo' } },
       permissions: { allow: ['read'] },
+      model: expectedModel,
+      orchestrator: {
+        planner: expectedOrchestrator.planner,
+        executor: expectedOrchestrator.executor,
+        customNote: 'keep',
+      },
       statusLine: {
         type: 'command',
         command: expectedCommands[os],
@@ -110,6 +129,8 @@ for (const os of ['linux', 'windows']) {
     const f = fixture(t, os);
     const original = JSON.stringify({
       theme: 'solarized',
+      model: expectedModel,
+      orchestrator: expectedOrchestrator,
       statusLine: {
         enabled: true,
         command: expectedCommands[os],
@@ -145,6 +166,34 @@ test('chezmoi fails loudly and preserves malformed or non-object settings.json',
   assert.notEqual(nonObject.status, 0);
   assert.match(nonObject.stderr, /expected a JSON object/);
   assert.equal(f.readSettingsRaw(), arrayJson);
+});
+
+test('chezmoi replaces wrong-typed model and orchestrator values even when statusLine is compliant', (t) => {
+  const f = fixture(t, 'linux');
+  f.writeSettings(JSON.stringify({
+    model: {},
+    orchestrator: {
+      planner: ['bad'],
+      executor: 42,
+    },
+    statusLine: {
+      type: 'command',
+      command: expectedCommands.linux,
+      enabled: true,
+    },
+  }, null, 2));
+
+  const result = f.applySettings();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.readSettingsJson(), {
+    model: expectedModel,
+    orchestrator: expectedOrchestrator,
+    statusLine: {
+      type: 'command',
+      command: expectedCommands.linux,
+      enabled: true,
+    },
+  });
 });
 
 test('formatStatusLine renders Gemini 5h/7d quota buckets and reset countdowns cleanly', () => {
