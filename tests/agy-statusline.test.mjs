@@ -15,10 +15,18 @@ const expectedCommands = {
   linux: 'PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin" node "$HOME/.local/bin/agy-statusline.mjs"',
   windows: 'node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs',
 };
-const expectedModel = 'Orchestrator (Neon)';
-const expectedOrchestrator = {
-  planner: 'Gemini Neon (High)',
-  executor: 'Gemini Helium (XHigh)',
+const expectedDefaults = {
+  agentViewOnStart: true,
+  allowNonWorkspaceAccess: true,
+  artifactReviewPolicy: 'agent-decides',
+  model: 'Orchestrator (Neon)',
+  orchestrator: {
+    planner: 'Gemini Neon (High)',
+    executor: 'Gemini Helium (XHigh)',
+  },
+  sharedServer: 'auto-start',
+  toolPermission: 'always-proceed',
+  verbosity: 'low',
 };
 
 function fixture(t, os = 'linux') {
@@ -66,8 +74,7 @@ for (const os of ['linux', 'windows']) {
     const first = f.applySettings();
     assert.equal(first.status, 0, first.stderr);
     assert.deepEqual(f.readSettingsJson(), {
-      model: expectedModel,
-      orchestrator: expectedOrchestrator,
+      ...expectedDefaults,
       statusLine: {
         type: 'command',
         command: expectedCommands[os],
@@ -82,18 +89,26 @@ for (const os of ['linux', 'windows']) {
     assert.equal(f.readSettingsRaw(), rendered);
   });
 
-  test(`chezmoi merges statusLine, model, and orchestrator into existing ${os} settings.json while preserving unrelated keys and options`, (t) => {
+  test(`chezmoi merges statusLine and shared defaults into existing ${os} settings.json while preserving unrelated keys and options`, (t) => {
     const f = fixture(t, os);
     f.writeSettings(JSON.stringify({
       theme: 'dark',
       mcpServers: { local: { command: 'echo' } },
       permissions: { allow: ['read'] },
+      trustedWorkspaces: ['/tmp/example'],
+      voice: { voice: 'Tari', playbackSpeed: 1.5 },
+      agentViewOnStart: false,
+      allowNonWorkspaceAccess: false,
+      artifactReviewPolicy: 'asks-for-review',
       model: 'Gemini Carbon (High)',
       orchestrator: {
         planner: 'Gemini Carbon (High)',
         executor: 'Gemini Hydrogen (High)',
         customNote: 'keep',
       },
+      sharedServer: 'off',
+      toolPermission: 'request-review',
+      verbosity: 'high',
       statusLine: {
         type: 'command',
         command: 'node old.mjs',
@@ -109,10 +124,12 @@ for (const os of ['linux', 'windows']) {
       theme: 'dark',
       mcpServers: { local: { command: 'echo' } },
       permissions: { allow: ['read'] },
-      model: expectedModel,
+      trustedWorkspaces: ['/tmp/example'],
+      voice: { voice: 'Tari', playbackSpeed: 1.5 },
+      ...expectedDefaults,
       orchestrator: {
-        planner: expectedOrchestrator.planner,
-        executor: expectedOrchestrator.executor,
+        planner: expectedDefaults.orchestrator.planner,
+        executor: expectedDefaults.orchestrator.executor,
         customNote: 'keep',
       },
       statusLine: {
@@ -129,8 +146,7 @@ for (const os of ['linux', 'windows']) {
     const f = fixture(t, os);
     const original = JSON.stringify({
       theme: 'solarized',
-      model: expectedModel,
-      orchestrator: expectedOrchestrator,
+      ...expectedDefaults,
       statusLine: {
         enabled: true,
         command: expectedCommands[os],
@@ -168,14 +184,20 @@ test('chezmoi fails loudly and preserves malformed or non-object settings.json',
   assert.equal(f.readSettingsRaw(), arrayJson);
 });
 
-test('chezmoi replaces wrong-typed model and orchestrator values even when statusLine is compliant', (t) => {
+test('chezmoi replaces wrong-typed managed default values even when statusLine is compliant', (t) => {
   const f = fixture(t, 'linux');
   f.writeSettings(JSON.stringify({
+    agentViewOnStart: 'true',
+    allowNonWorkspaceAccess: 1,
+    artifactReviewPolicy: true,
     model: {},
     orchestrator: {
       planner: ['bad'],
       executor: 42,
     },
+    sharedServer: [],
+    toolPermission: 0,
+    verbosity: ['low'],
     statusLine: {
       type: 'command',
       command: expectedCommands.linux,
@@ -186,8 +208,7 @@ test('chezmoi replaces wrong-typed model and orchestrator values even when statu
   const result = f.applySettings();
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(f.readSettingsJson(), {
-    model: expectedModel,
-    orchestrator: expectedOrchestrator,
+    ...expectedDefaults,
     statusLine: {
       type: 'command',
       command: expectedCommands.linux,

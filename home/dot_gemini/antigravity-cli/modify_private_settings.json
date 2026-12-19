@@ -12,7 +12,15 @@
 {{- if eq .chezmoi.os "windows" -}}
   {{- $desiredCommand = "node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs" -}}
 {{- end -}}
-{{- $desiredModel := "Orchestrator (Neon)" -}}
+{{- $desiredScalars := dict
+  "agentViewOnStart" true
+  "allowNonWorkspaceAccess" true
+  "artifactReviewPolicy" "agent-decides"
+  "model" "Orchestrator (Neon)"
+  "sharedServer" "auto-start"
+  "toolPermission" "always-proceed"
+  "verbosity" "low"
+-}}
 {{- $desiredPlanner := "Gemini Neon (High)" -}}
 {{- $desiredExecutor := "Gemini Helium (XHigh)" -}}
 {{- $existingStatusLine := get $config "statusLine" -}}
@@ -27,11 +35,19 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $existingModel := get $config "model" -}}
-{{- $modelOk := false -}}
-{{- if kindIs "string" $existingModel -}}
-  {{- if eq $existingModel $desiredModel -}}
-    {{- $modelOk = true -}}
+{{- $scalarsOk := true -}}
+{{- range $key, $want := $desiredScalars -}}
+  {{- if not (hasKey $config $key) -}}
+    {{- $scalarsOk = false -}}
+  {{- else -}}
+    {{- $actual := get $config $key -}}
+    {{- if kindIs (kindOf $want) $actual -}}
+      {{- if ne $actual $want -}}
+        {{- $scalarsOk = false -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $scalarsOk = false -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $existingOrchestrator := get $config "orchestrator" -}}
@@ -45,7 +61,7 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- if and $statusLineOk $modelOk $orchestratorOk -}}
+{{- if and $statusLineOk $scalarsOk $orchestratorOk -}}
   {{- $original -}}
 {{- else -}}
   {{- $nextStatusLine := dict -}}
@@ -56,7 +72,9 @@
   {{- $_ := set $nextStatusLine "command" $desiredCommand -}}
   {{- $_ := set $nextStatusLine "enabled" true -}}
   {{- $_ := set $config "statusLine" $nextStatusLine -}}
-  {{- $_ := set $config "model" $desiredModel -}}
+  {{- range $key, $want := $desiredScalars -}}
+    {{- $_ := set $config $key $want -}}
+  {{- end -}}
   {{- $nextOrchestrator := dict -}}
   {{- if kindIs "map" $existingOrchestrator -}}
     {{- $nextOrchestrator = merge $nextOrchestrator $existingOrchestrator -}}
