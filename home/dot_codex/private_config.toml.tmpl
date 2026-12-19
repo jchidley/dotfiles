@@ -15,4 +15,7 @@
 {{- $_ := set $out $key (index $live $key) -}}
 {{- end -}}
 {{- end -}}
+{{- if and (eq .chezmoi.os "windows") (dig "mcp_servers" "solidcraft" nil $live) -}}
+{{- $_ := set $out "mcp_servers" (dict "solidcraft" $live.mcp_servers.solidcraft) -}}
+{{- end -}}
 {{ $out | toToml -}}

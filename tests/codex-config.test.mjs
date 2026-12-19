@@ -62,7 +62,12 @@ for (const os of ['linux', 'windows']) {
       '[hooks.state."/home/jack/.codex/hooks.json:session_start:0:0"]',
       'trusted_hash = "sha256:abc"',
       'enabled = false',
-      ...(os === 'windows' ? ['', '[windows]', 'sandbox = "elevated"'] : []),
+      ...(os === 'windows' ? [
+        '', '[windows]', 'sandbox = "elevated"',
+        '', '[mcp_servers.solidcraft]',
+        String.raw`command = 'C:\Local Tools\solidcraft-cli.exe'`,
+        'args = ["mcp"]',
+      ] : []),
       '',
     ].join('\n'));
 
@@ -85,7 +90,12 @@ for (const os of ['linux', 'windows']) {
           },
         },
       },
-      ...(os === 'windows' ? { windows: { sandbox: 'elevated' } } : {}),
+      ...(os === 'windows' ? {
+        windows: { sandbox: 'elevated' },
+        mcp_servers: {
+          solidcraft: { command: String.raw`C:\Local Tools\solidcraft-cli.exe`, args: ['mcp'] },
+        },
+      } : {}),
     });
 
     // Idempotence: rendering after writing the reconciled file produces identical output.
