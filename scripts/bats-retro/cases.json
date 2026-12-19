@@ -1,0 +1,114 @@
+[
+  {
+    "id": "missing-bats",
+    "source": "Native Pi session 2026-02-24T07-44-33-838Z, shell output",
+    "observations": [
+      "A shell used to run the Windows/WSL helper tests returned 'bats: command not found' on multiple attempts. Bats was not on that shell's PATH."
+    ]
+  },
+  {
+    "id": "path-mangling-context",
+    "source": "Native Pi sessions 2026-03-10T16-37-29-314Z and 2026-03-10T17-19-55-581Z, assertions and follow-up probes",
+    "observations": [
+      "A path conversion assertion expected Git Bash's MSYS argument rewriting while running in WSL, where the assertion should have skipped. A separate Git Bash probe reported different argument handling when invoked interactively versus through the noninteractive test path. An assertion assuming the interactive behavior failed in Bats."
+    ]
+  },
+  {
+    "id": "msys-fork-exhaustion",
+    "source": "Native Pi session 2026-08-16T20-38-29-106Z, assistant report and shell output; agent-skills 2e092880",
+    "observations": [
+      "A Git Bash Bats run reached its 48th passing test and then printed 'fork: retry: Resource temporarily unavailable' from the Bats tracing script. The assistant reported running other audit commands concurrently and switched to sequential testing. The replacement documentation notes that Bats uses per-test processes and that concurrent native launches can exhaust MSYS fork resources."
+    ]
+  },
+  {
+    "id": "bats-discovery-timeout",
+    "source": "Native Pi session 2026-08-16T20-38-29-106Z, timing investigation",
+    "observations": [
+      "After isolating timings on Git Bash, the assistant reported a Bats timeout while discovering or filtering 15 test files, before meaningful test work began. This was not an assertion failure. The report does not isolate the cost of Bats discovery from the cost of MSYS process startup."
+    ]
+  },
+  {
+    "id": "native-process-churn",
+    "source": "Native Pi session 2026-08-16T20-38-29-106Z, suite audit; agent-skills 2e092880",
+    "observations": [
+      "Separate junction cases repeatedly launched PowerShell and created or removed real NTFS junctions. Other real cases launched WSL and cmd. The replacement combined the junction operations into one lifecycle case and moved expensive real boundary checks out of the default test path. Removing Bats alone would not remove those launches."
+    ]
+  },
+  {
+    "id": "platform-checks-in-default-suite",
+    "source": "Native Pi session 2026-08-16T20-38-29-106Z, suite audit; agent-skills 2e092880",
+    "observations": [
+      "The ordinary suite included checks of upstream MSYS/WSL behavior and assertions about the current machine, such as the default WSL distro, mount type and whether a configuration file existed. The replacement moved platform characterization into an opt-in tier and removed those machine-state assertions from the suite."
+    ]
+  },
+  {
+    "id": "clipboard-assertion",
+    "source": "Native Pi session 2026-08-16T20-38-29-106Z, suite audit; old win-clipboard.bats in parent of agent-skills 2e092880",
+    "observations": [
+      "A clipboard round-trip test claimed to verify there was no CRLF. It compared a one-line marker against clipboard output captured by Bash command substitution. Command substitution removes trailing line feeds, so the check was not a byte-for-byte check and could not detect an added trailing LF. The replacement also added a separate byte-level probe for the Windows executable stream; that platform probe is not a clipboard round-trip check."
+    ]
+  },
+  {
+    "id": "export-test-gap",
+    "source": "ak 54654df and 2a6cb7d; WSL Pi sessions on 2026-12-17",
+    "observations": [
+      "The eight Bats tests passed, but none covered what should happen when explicit export cannot decrypt a secret. A targeted check with a fake decryptor reproduced the bad behavior: an empty assignment could be emitted and the command could report success. The fix made the command fail without emitting an assignment. The project kept the standalone behavior check and ShellCheck and later removed the Bats suite."
+    ]
+  },
+  {
+    "id": "post-bats-launch-control",
+    "source": "WSL Pi session 2026-08-17T03-41-49-868Z, native test launch report",
+    "observations": [
+      "This happened after Bats was replaced. An agent launched native PowerShell and Git Bash from a WSL UNC working directory. The native test tried to create fixtures under that read-only path. The agent identified the launch context and reran from a native Windows directory."
+    ]
+  },
+  {
+    "id": "february-target-permissions",
+    "source": "Native Pi session 2026-02-24T07-44-33-838Z, test runner diagnostics",
+    "observations": [
+      "After attempts in which the Bats executable was missing, a run did start and produced numbered failures. Individual cases reported that invoking the script under test failed with status 126 and Permission denied. These failures occurred before any behavioral assertion about that script could be satisfied. The transcript does not establish why the target could not execute."
+    ]
+  },
+  {
+    "id": "mutation-fixture-wrong-target",
+    "source": "Native Pi session 2026-02-24T07-44-33-838Z, mutation check and follow-up analysis",
+    "observations": [
+      "An attempted mutation test ran Bats with an environment variable intended to select a modified script. The Bats test recomputed the script location from the test file's own path and ran the original script, so the suite still passed. The assistant identified the incorrect fixture wiring and separately verified the mutant produced the expected differing output. This pass was not evidence that the mutant survived the intended assertion."
+    ]
+  },
+  {
+    "id": "july-target-permissions",
+    "source": "Pi session command/results timestamped 2026-07-28, linked Bats TAP records in local inventory",
+    "observations": [
+      "Bats produced numbered failures across the path conversion, lint, and junction tests. Diagnostics repeatedly reported Permission denied when invoking scripts under test, and some invocations returned shell status 126. This is direct evidence of an execution prerequisite problem; the output alone does not distinguish file mode, filesystem mount policy, or some other reason for denial."
+    ]
+  },
+  {
+    "id": "march-native-helper",
+    "source": "Native Pi session 2026-03-10T17-19-55-581Z, Bats failures and follow-up",
+    "observations": [
+      "Windows clipboard-related Bats cases failed while invoking through the native environment helper on Git Bash and relying on a command available on WSL. Follow-up work changed the launch form and skipped cases that needed the unavailable WSL-only command. Related tests had assumed Git for Windows and a full MSYS2 installation would rewrite arguments the same way; the observed rewriting differed."
+    ]
+  },
+  {
+    "id": "august-prior-fork-failure",
+    "source": "Native Pi session 2026-08-16T18-39-01-282Z, baseline run and follow-up",
+    "observations": [
+      "A separate Git Bash baseline Bats run made it past a hundred successful cases, then hit a process creation error while opening the next test file. The assistant chose smaller affected test subsets for the next checks. A subsequent full Bats run reported all selected cases successful or explicitly skipped as applicable. This record does not establish why the host first ran out of process resources."
+    ]
+  },
+  {
+    "id": "august-wsl-interop",
+    "source": "Native Pi session 2026-08-16T16-30-44-705Z, WSL bridge validation",
+    "observations": [
+      "Bats reported failures in real Windows interop and machine-configuration cases. Diagnostics included an invocation permission error, and the follow-up found that Windows executable interop returned permission or transport errors in that WSL distribution outside the failing assertions as well. The available comparison changes the runtime environment, not the coding model."
+    ]
+  },
+  {
+    "id": "aborted-repeated-run",
+    "source": "Recovered Pi session 179ea6e4, linked command and result, partial-verbatim R002602 lines 127167–127168",
+    "observations": [
+      "A single shell invocation requested three consecutive Bats runs followed by cleanup. Its output contains one complete seven-case Bats TAP plan with all seven cases marked ok, then reports that the command was aborted. One iteration passing does not establish that the other two finished, or that the abort was spurious. The source does not record who or what triggered the abort."
+    ]
+  }
+]
