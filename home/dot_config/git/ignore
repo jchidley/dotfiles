@@ -1,0 +1,87 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.python-version.local
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.pyre/
+.hypothesis/
+.tox/
+.nox/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+.ipynb_checkpoints/
+__pypackages__/
+
+# Rust
+target/
+*.rs.bk
+*.pdb
+*.profraw
+*.profdata
+mutants.out/
+mutants.out.old/
+
+# Node.js and TypeScript
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+*.tsbuildinfo
+.eslintcache
+.parcel-cache/
+.turbo/
+.vite/
+.next/
+.nuxt/
+
+# Lean
+.lake/
+*.olean
+*.ilean
+
+# Local environments
+.direnv/
+.envrc.local
+
+# Windows
+[Tt]humbs.db
+[Tt]humbs.db:encryptable
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.stackdump
+*:Zone.Identifier
+
+# Linux
+.Trash-*
+.fuse_hidden*
+.nfs*
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100/
+.Trashes/
+
+# Editor and patch scratch files
+*.swp
+*.swo
+*~
+.#*
+.idea/workspace.xml
+.idea/shelf/
+.vscode/*.local.json
+.history/
+*.orig
+*.rej
