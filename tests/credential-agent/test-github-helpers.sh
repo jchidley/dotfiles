@@ -9,7 +9,8 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/wrap" "$work/real" "$work/akbin" "$work/home/.local/bin"
 
-ln -sfn "$gh_wrapper" "$work/wrap/gh"
+cp "$gh_wrapper" "$work/wrap/gh"
+chmod 0755 "$work/wrap/gh"
 
 cat >"$work/real/gh" <<'SH'
 #!/usr/bin/env bash
