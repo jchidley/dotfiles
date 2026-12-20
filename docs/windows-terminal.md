@@ -34,10 +34,15 @@ tests/windows-terminal/                       non-live fixtures and regression t
 
 PowerShell 7 (`pwsh.exe`) is required.
 
-From WSL:
+From Windows (PowerShell 7):
+
+```powershell
+pwsh.exe -NoProfile -File tests/windows-terminal/test-configure-windows-terminal.ps1
+```
+
+Apply from WSL:
 
 ```bash
-bash tests/windows-terminal/run.sh
 DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
 ```
 

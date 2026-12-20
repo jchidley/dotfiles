@@ -45,12 +45,17 @@ Reference: https://github.com/microsoft/WSL/blob/master/doc/docs/technical-docum
 
 ## Validation
 
-From WSL, with AK on `PATH` (or at `~/git/ak/bin/ak`; pass an optional `[path/to/ak/bin/ak]` argument to override) and PowerShell 7 available:
+From WSL, with AK on `PATH` (or at `~/git/ak/bin/ak`; pass an optional `[path/to/ak/bin/ak]` argument to override):
 
 ```bash
 bash tests/credential-agent/run.sh
-bash tests/powershell-ak/run.sh
 bash scripts/bootstrap/test-bootstrap.sh
+```
+
+From Windows (PowerShell 7):
+
+```powershell
+pwsh.exe -NoProfile -File tests/powershell-ak/test-ak-profile.ps1
 ```
 
 The suite checks PTY visibility, fixed/remaining SSH lifetime, expiry, failed unlock and concurrent logins. A real-agent fixture uses its own GPG keyring, SSH key, synthetic pinentry and five-second cache. It never clears the operator's agent. Production cold-start and visible passphrase entry still require owner observation; the tests do not shut down WSL.
