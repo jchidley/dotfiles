@@ -50,13 +50,13 @@ grep -qx 'AK_MODE=0' "$AK_CALL_LOG" || fail "ak was not called with AK_INTERACTI
 
 # 2. Passes through existing GITHUB_TOKEN untouched without calling ak
 : >"$AK_CALL_LOG"
-out=$(env GITHUB_TOKEN=existing-token -u GH_TOKEN -u AK_GITHUB_DISABLED PATH="$work/wrap:$work/real:$PATH" "$work/wrap/gh" api user)
+out=$(env -u GH_TOKEN -u AK_GITHUB_DISABLED GITHUB_TOKEN=existing-token PATH="$work/wrap:$work/real:$PATH" "$work/wrap/gh" api user)
 grep -qx 'REAL_GITHUB_TOKEN=existing-token' <<<"$out" || fail "existing GITHUB_TOKEN was overridden"
 [[ ! -s "$AK_CALL_LOG" ]] || fail "ak was called despite existing GITHUB_TOKEN"
 
 # 3. Passes through existing GH_TOKEN untouched without calling ak
 : >"$AK_CALL_LOG"
-out=$(env -u GITHUB_TOKEN GH_TOKEN=existing-gh-token -u AK_GITHUB_DISABLED PATH="$work/wrap:$work/real:$PATH" "$work/wrap/gh" api user)
+out=$(env -u GITHUB_TOKEN -u AK_GITHUB_DISABLED GH_TOKEN=existing-gh-token PATH="$work/wrap:$work/real:$PATH" "$work/wrap/gh" api user)
 grep -qx 'REAL_GH_TOKEN=existing-gh-token' <<<"$out" || fail "existing GH_TOKEN was overridden"
 grep -qx 'REAL_GITHUB_TOKEN=' <<<"$out" || fail "GITHUB_TOKEN should remain unset when GH_TOKEN is set"
 [[ ! -s "$AK_CALL_LOG" ]] || fail "ak was called despite existing GH_TOKEN"
