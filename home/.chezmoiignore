@@ -6,6 +6,7 @@ Documents
 .config/starship.toml
 .local/bin/clip1.ps1
 .local/bin/c1.ps1
+.local/bin/agentupdate.ps1
 {{ end }}
 {{ if eq .chezmoi.os "windows" }}
 # Windows reserved device names (cause "unsupported file type" errors)
@@ -32,6 +33,7 @@ prn
 .local/bin/winapp
 .local/bin/clip1
 .local/bin/c1
+.local/bin/agentupdate
 {{ end }}
 
 # Source-only icon assets (not rendered home state)

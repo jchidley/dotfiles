@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DEFAULT_AGENTS=(pi agy codex claude)
+
+usage() {
+  cat <<'EOF'
+Usage: agentupdate [OPTIONS] [AGENT...]
+
+Update installed agent CLIs (default: pi, agy, codex, claude).
+
+Options:
+      --extensions  Run `pi update --all` to update pi and extensions
+      --fail-fast   Stop after the first failed agent
+  -h, --help        Show this help message
+EOF
+}
+
+die() {
+  printf 'agentupdate: %s\n' "$1" >&2
+  exit 1
+}
+
+is_known_agent() {
+  local needle="$1"
+  local candidate
+  for candidate in "${DEFAULT_AGENTS[@]}"; do
+    if [[ "$candidate" == "$needle" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+contains_value() {
+  local needle="$1"
+  shift
+  local item
+  for item in "$@"; do
+    if [[ "$item" == "$needle" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+include_extensions=0
+fail_fast=0
+requested_agents=()
+
+while (($# > 0)); do
+  case "$1" in
+    --extensions)
+      include_extensions=1
+      shift
+      ;;
+    --fail-fast)
+      fail_fast=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      while (($# > 0)); do
+        requested_agents+=("$1")
+        shift
+      done
+      break
+      ;;
+    -*)
+      die "unknown option: $1 (see --help)"
+      ;;
+    *)
+      requested_agents+=("$1")
+      shift
+      while (($# > 0)); do
+        requested_agents+=("$1")
+        shift
+      done
+      break
+      ;;
+  esac
+done
+
+explicit_mode=0
+targets=()
+
+if ((${#requested_agents[@]} > 0)); then
+  explicit_mode=1
+  for agent in "${requested_agents[@]}"; do
+    if ! is_known_agent "$agent"; then
+      die "unknown agent: $agent (expected one of: ${DEFAULT_AGENTS[*]})"
+    fi
+    if ((${#targets[@]} == 0)) || ! contains_value "$agent" "${targets[@]}"; then
+      targets+=("$agent")
+    fi
+  done
+else
+  targets=("${DEFAULT_AGENTS[@]}")
+fi
+
+result_agents=()
+result_statuses=()
+failures=0
+printed_header=0
+
+for ((i = 0; i < ${#targets[@]}; i++)); do
+  agent="${targets[$i]}"
+
+  if ! command -v "$agent" >/dev/null 2>&1; then
+    if ((explicit_mode == 1)); then
+      printf 'agentupdate: %s not found on PATH\n' "$agent" >&2
+      result_agents+=("$agent")
+      result_statuses+=("missing (not found)")
+      failures=$((failures + 1))
+      if ((fail_fast == 1)); then
+        for ((j = i + 1; j < ${#targets[@]}; j++)); do
+          result_agents+=("${targets[$j]}")
+          result_statuses+=("not run")
+        done
+        break
+      fi
+    else
+      printf 'agentupdate: %s not found on PATH (skipping)\n' "$agent" >&2
+      result_agents+=("$agent")
+      result_statuses+=("skipped (not found)")
+    fi
+    continue
+  fi
+
+  if [[ "$agent" == "pi" ]] && ((include_extensions == 1)); then
+    cmd_args=(update --all)
+  else
+    cmd_args=(update)
+  fi
+
+  if ((printed_header == 1)); then
+    printf '\n'
+  fi
+  printed_header=1
+  printf '==> %s %s\n' "$agent" "${cmd_args[*]}"
+
+  rc=0
+  "$agent" "${cmd_args[@]}" || rc=$?
+
+  if ((rc == 0)); then
+    result_agents+=("$agent")
+    result_statuses+=("ok")
+  else
+    result_agents+=("$agent")
+    result_statuses+=("failed (exit $rc)")
+    failures=$((failures + 1))
+    if ((fail_fast == 1)); then
+      for ((j = i + 1; j < ${#targets[@]}; j++)); do
+        result_agents+=("${targets[$j]}")
+        result_statuses+=("not run")
+      done
+      break
+    fi
+  fi
+done
+
+if ((printed_header == 1)); then
+  printf '\n'
+fi
+printf 'Summary:\n'
+for ((i = 0; i < ${#result_agents[@]}; i++)); do
+  printf '  %-8s%s\n' "${result_agents[$i]}" "${result_statuses[$i]}"
+done
+
+if ((failures > 0)); then
+  exit 1
+fi
+exit 0
