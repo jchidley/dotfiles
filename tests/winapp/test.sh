@@ -3,7 +3,12 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+real_home="$HOME"
 export HOME="$work/home"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$real_home/.local/share}"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$real_home/.cache/uv}"
+WINAPP_UV="$(command -v uv)"
+export WINAPP_UV
 mkdir -p "$HOME/.config/winapp" "$work/bin"
 registry="$HOME/.config/winapp/apps.tsv"
 launcher="$repo/home/dot_local/bin/executable_winapp"

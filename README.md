@@ -35,7 +35,7 @@ work offline without changing Windows/WSL host settings. Host integration is
 opt-in:
 
 ```bash
-# WSL and Windows Terminal integration from WSL
+# WSL integration from WSL
 DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
 ```
 

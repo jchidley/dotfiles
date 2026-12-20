@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from typing import Sequence
 
+from _win_exec import resolve_windows_command
+
 BASE_FLAGS: tuple[str, ...] = ("-ne", "-ns", "-np", "-nc", "--no-themes", "--no-approve")
 CODEMODE_FLAGS: tuple[str, ...] = ("-e", "builtin:codemode", "--no-mcp")
-WINDOWS_EXTENSIONS: tuple[str, ...] = (".exe", ".ps1", ".cmd", ".bat", ".com")
 
 
 def build_command(
@@ -37,32 +37,6 @@ def build_command(
     )
 
 
-def resolve_windows_command(
-    command: str,
-    *,
-    path: str | None = None,
-    pwsh: str | None = None,
-) -> list[str] | None:
-    search_path = os.environ.get("PATH", "") if path is None else path
-    for entry in search_path.split(os.pathsep):
-        directory = entry.strip()
-        if not directory:
-            continue
-        for ext in WINDOWS_EXTENSIONS:
-            candidate = os.path.join(directory, f"{command}{ext}")
-            if os.path.isfile(candidate):
-                if ext == ".ps1":
-                    pwsh_exe = (
-                        pwsh
-                        or os.environ.get("PIMIN_PWSH")
-                        or shutil.which("pwsh.exe")
-                        or "pwsh.exe"
-                    )
-                    return [pwsh_exe, "-NoLogo", "-NoProfile", "-File", candidate]
-                return [candidate]
-    return None
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     user_args = sys.argv[1:] if argv is None else argv
     invoked_name = os.environ.get("PIMIN_INVOKED_AS", "pimin")
@@ -79,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{invoked_name}: failed to execute {command}: {exc}", file=sys.stderr, flush=True)
             return 1
 
-    resolved = resolve_windows_command(command)
+    resolved = resolve_windows_command(command, pwsh_env_var="PIMIN_PWSH")
     if resolved is None:
         print(f"{invoked_name}: command not found: {command}", file=sys.stderr, flush=True)
         return 127

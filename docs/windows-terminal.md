@@ -26,7 +26,7 @@ This disables inline Kitty rendering in native Herdr, not Pi image attachments. 
 ```text
 scripts/configure-windows-terminal.ps1        portable profile policy and atomic settings mutation
 home/AppData/Local/dotfiles/icons/                 stable custom profile icons (see icons/README.md)
-home/run_onchange_after_50-windows-terminal.*      opt-in chezmoi hook (DOTFILES_APPLY_WSL_INTEGRATION=1)
+home/run_onchange_after_50-windows-terminal.ps1.tmpl  opt-in chezmoi hook (DOTFILES_APPLY_WSL_INTEGRATION=1)
 tests/windows-terminal/                       non-live fixtures and regression tests
 ```
 
@@ -40,10 +40,11 @@ From Windows (PowerShell 7):
 pwsh.exe -NoProfile -File tests/windows-terminal/test-configure-windows-terminal.ps1
 ```
 
-Apply from WSL:
+Apply from Windows (PowerShell 7):
 
-```bash
-DOTFILES_APPLY_WSL_INTEGRATION=1 chezmoi apply -v
+```powershell
+$env:DOTFILES_APPLY_WSL_INTEGRATION = 1
+chezmoi apply -v
 ```
 
 Dry-run against an alternate settings file from PowerShell 7:

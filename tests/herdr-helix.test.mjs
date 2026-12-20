@@ -8,6 +8,15 @@ import test from "node:test";
 const launcher = resolve(import.meta.dirname, "../home/dot_local/bin/executable_herdr-helix");
 const isLinux = process.platform === "linux";
 
+let cachedUv;
+function resolveUv() {
+  if (cachedUv) return cachedUv;
+  const found = spawnSync("/bin/bash", ["-c", "command -v uv"], { encoding: "utf8" });
+  assert.equal(found.status, 0, found.stderr);
+  cachedUv = found.stdout.trim();
+  return cachedUv;
+}
+
 function writeCommand(directory, name, body) {
   const file = join(directory, name);
   writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`);
@@ -33,15 +42,20 @@ function fixture() {
 }
 
 function run(context, args, input = "") {
+  const realHome = process.env.HOME ?? context.root;
+  const env = {
+    ...process.env,
+    PATH: `${context.bin}:/usr/bin:/bin`,
+    XDG_DATA_HOME: process.env.XDG_DATA_HOME ?? join(realHome, ".local/share"),
+    UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? join(realHome, ".cache/uv"),
+    HERDR_HELIX_UV: resolveUv(),
+    HERDR_ENV: "1",
+    HERDR_WORKSPACE_ID: "fixture",
+  };
   return spawnSync("/bin/bash", [launcher, ...args], {
     input,
     encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${context.bin}:/usr/bin:/bin`,
-      HERDR_ENV: "1",
-      HERDR_WORKSPACE_ID: "fixture",
-    },
+    env,
   });
 }
 

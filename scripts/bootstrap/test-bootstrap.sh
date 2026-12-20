@@ -8,7 +8,6 @@ web_search="$root/../../home/dot_local/bin/executable_web-search"
 herdr_helix="$root/../../home/dot_local/bin/executable_herdr-helix"
 hh_link="$root/../../home/dot_local/bin/symlink_hh"
 template="$root/../../home/run_onchange_after_20-wsl-config.sh.tmpl"
-terminal_linux_template="$root/../../home/run_onchange_after_50-windows-terminal.sh.tmpl"
 terminal_windows_template="$root/../../home/run_onchange_after_50-windows-terminal.ps1.tmpl"
 
 bash -n "$bootstrap" "$bash_custom" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
@@ -23,7 +22,6 @@ fi
 grep -q 'XDG_RUNTIME_DIR/fnm_multishells' "$bootstrap"
 grep -q 'native fnm-managed Pi is unavailable' "$bootstrap"
 grep -q 'DOTFILES_APPLY_WSL_INTEGRATION' "$template"
-grep -q 'DOTFILES_APPLY_WSL_INTEGRATION' "$terminal_linux_template"
 grep -q 'DOTFILES_APPLY_WSL_INTEGRATION' "$terminal_windows_template"
 grep -q 'https://github.com/${repository}.git' "$bootstrap"
 for package in build-essential mold rustup fd-find gh git-delta helix neovim ripgrep rsync; do

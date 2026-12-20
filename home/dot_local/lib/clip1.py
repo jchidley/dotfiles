@@ -91,7 +91,7 @@ def flatten_text(text: str, *, no_space: bool) -> str:
         return ""
     lines = [
         trimmed
-        for raw_line in re.split(r"\r?\n", text)
+        for raw_line in re.split(r"\r\n|\r|\n", text)
         if (trimmed := raw_line.strip(" \t\r"))
     ]
     parts: list[str] = []

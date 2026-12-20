@@ -17,6 +17,9 @@ def load_module():
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.dont_write_bytecode = True
+    lib_dir = str(MODULE_PATH.parent)
+    if lib_dir not in sys.path:
+        sys.path.insert(0, lib_dir)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module

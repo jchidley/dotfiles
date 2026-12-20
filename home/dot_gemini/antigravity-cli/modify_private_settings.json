@@ -8,9 +8,9 @@
 {{- if not (kindIs "map" $config) -}}
   {{- fail "Antigravity CLI settings: expected a JSON object" -}}
 {{- end -}}
-{{- $desiredCommand := "PATH=\"$PATH:$HOME/.local/share/fnm/aliases/default/bin:$HOME/.fnm/aliases/default/bin\" node \"$HOME/.local/bin/agy-statusline.mjs\"" -}}
+{{- $desiredCommand := "\"$HOME/.local/bin/uv\" run --no-project --offline -- python \"$HOME/.local/lib/agy_statusline.py\"" -}}
 {{- if eq .chezmoi.os "windows" -}}
-  {{- $desiredCommand = "node %USERPROFILE%\\.local\\bin\\agy-statusline.mjs" -}}
+  {{- $desiredCommand = "%USERPROFILE%\\.local\\bin\\uv.exe run --no-project --offline -- python %USERPROFILE%\\.local\\lib\\agy_statusline.py" -}}
 {{- end -}}
 {{- $desiredScalars := dict
   "agentViewOnStart" true

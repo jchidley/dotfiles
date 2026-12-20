@@ -9,6 +9,7 @@ const repositoryRoot = path.resolve(import.meta.dirname, '..');
 const bashScript = path.join(repositoryRoot, 'home/dot_local/bin/executable_agentupdate');
 const psScript = path.join(repositoryRoot, 'home/dot_local/bin/agentupdate.ps1');
 const pythonCore = path.join(repositoryRoot, 'home/dot_local/lib/agentupdate.py');
+const winExecLib = path.join(repositoryRoot, 'home/dot_local/lib/_win_exec.py');
 const isLinux = process.platform === 'linux';
 const AGENTS = ['pi', 'agy', 'codex', 'claude'];
 
@@ -273,6 +274,7 @@ test('chezmoiignore gates agentupdate launchers per OS and deploys shared Python
     '.local/bin/agentupdate',
     '.local/bin/agentupdate.ps1',
     '.local/lib',
+    '.local/lib/_win_exec.py',
     '.local/lib/agentupdate.py',
     '.local/lib/credential-agent.sh',
     '.local/lib/credential-login.sh',
@@ -299,6 +301,9 @@ test('executable_agentupdate and agentupdate.py use LF line endings', () => {
 
   const rawPy = fs.readFileSync(pythonCore, 'utf8');
   assert.equal(rawPy.includes('\r'), false, 'agentupdate.py must not contain CR bytes');
+
+  const rawWinExec = fs.readFileSync(winExecLib, 'utf8');
+  assert.equal(rawWinExec.includes('\r'), false, '_win_exec.py must not contain CR bytes');
 });
 
 test('PowerShell 7 agentupdate.ps1 parses and satisfies CLI contract', { skip: process.platform !== 'win32' }, (t) => {

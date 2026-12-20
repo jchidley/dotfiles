@@ -26,6 +26,8 @@ prn
 .gnupg
 .local/lib/credential-agent.sh
 .local/lib/credential-login.sh
+.local/lib/winapp.py
+.local/lib/herdr_helix.py
 .local/bin/jpi
 .local/bin/jpimin
 .local/bin/pimin

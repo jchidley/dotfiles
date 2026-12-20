@@ -91,6 +91,7 @@ exec node -e 'console.log(JSON.stringify({args: process.argv.slice(1), cwd: proc
     mkdirSync(lib);
     const sourceBin = resolve(repositoryRoot, 'home/dot_local/bin');
     const sourceLib = resolve(repositoryRoot, 'home/dot_local/lib');
+    writeFileSync(join(lib, '_win_exec.py'), readFileSync(join(sourceLib, '_win_exec.py')));
     writeFileSync(join(lib, 'pimin.py'), readFileSync(join(sourceLib, 'pimin.py')));
     writeFileSync(join(bin, 'pimin'), readFileSync(join(sourceBin, 'executable_pimin')), { mode: 0o755 });
     const target = readFileSync(join(sourceBin, 'symlink_jpimin'), 'utf8').trim();

@@ -9,8 +9,9 @@ import subprocess
 import sys
 from typing import Callable, Sequence
 
+from _win_exec import resolve_windows_command
+
 DEFAULT_AGENTS: tuple[str, ...] = ("pi", "agy", "codex", "claude")
-WINDOWS_EXTENSIONS: tuple[str, ...] = (".exe", ".ps1", ".cmd", ".bat", ".com")
 _NO_EXTENSIONS_FLAGS = frozenset({"--no-extensions", "-NoExtensions", "-noextensions"})
 _FAIL_FAST_FLAGS = frozenset({"--fail-fast", "-FailFast", "-failfast"})
 _HELP_FLAGS = frozenset({"-h", "--help", "-Help", "-help"})
@@ -169,25 +170,12 @@ def resolve_command(
     if not windows:
         found = shutil.which(agent, path=path)
         return [found] if found is not None else None
-
-    search_path = os.environ.get("PATH", "") if path is None else path
-    for entry in search_path.split(os.pathsep):
-        directory = entry.strip()
-        if not directory:
-            continue
-        for ext in WINDOWS_EXTENSIONS:
-            candidate = os.path.join(directory, f"{agent}{ext}")
-            if os.path.isfile(candidate):
-                if ext == ".ps1":
-                    pwsh_exe = (
-                        pwsh
-                        or os.environ.get("AGENTUPDATE_PWSH")
-                        or shutil.which("pwsh.exe")
-                        or "pwsh.exe"
-                    )
-                    return [pwsh_exe, "-NoLogo", "-NoProfile", "-File", candidate]
-                return [candidate]
-    return None
+    return resolve_windows_command(
+        agent,
+        path=path,
+        pwsh=pwsh,
+        pwsh_env_var="AGENTUPDATE_PWSH",
+    )
 
 
 def execute_command(argv: Sequence[str]) -> int:
