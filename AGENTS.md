@@ -28,5 +28,9 @@ and production boundaries.
 - `.chezmoiroot` selects `home/`. Edit `home/AGENTS.md` for global guidance;
   this root `AGENTS.md` is repository-only.
 - Preview with `chezmoi diff` and target changed files with `chezmoi apply`.
+- Windows (`~/git/dotfiles`) and WSL (`~/git/dotfiles` -> `~/.local/share/chezmoi`)
+  are separate checkouts ([workspace layout](docs/workspace-layout.md)). For
+  changes affecting both OSes, sync through Git and run relevant checks and
+  targeted `chezmoi apply` on each affected OS.
 - Host-wide WSL and Windows Terminal hooks run only with
   `DOTFILES_APPLY_WSL_INTEGRATION=1`.
