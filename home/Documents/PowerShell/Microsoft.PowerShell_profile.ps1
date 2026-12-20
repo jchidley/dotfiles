@@ -20,10 +20,6 @@ if (Get-Command hx -ErrorAction SilentlyContinue) {
     $env:EDITOR = 'hx'
 }
 
-function pimin {
-    & pi -ne -ns -np -nc --no-themes --no-approve -e builtin:codemode --no-mcp --tools 'read,powershell,edit,write,codemode' @args
-}
-
 $script:AkVaultConfig = "$env:USERPROFILE\.config\ak\vault.conf"
 $script:AkExportProfile = "$env:USERPROFILE\.envrc"
 $script:AkWslDistro = $null

@@ -127,4 +127,18 @@ credential_login & first=$!
 credential_login & second=$!
 wait "$first"; wait "$second"
 [[ $(wc -l <"$work/unlocks") == $((before+1)) ]]
-printf 'PASS: hidden/headless refusal, explicit reset, fixed deadline, remaining SSH TTL, expiry, cancellation and concurrent login\n'
+
+# Validate shared session helpers directly (valid, margins, expired, missing).
+record="$XDG_RUNTIME_DIR/credential-session"
+TEST_NOW=170
+[[ $(credential_session_deadline "$record") == 187 ]]
+[[ $(credential_session_remaining "$record") == 17 ]]
+[[ $(credential_session_remaining "$record" 1) == 16 ]]
+TEST_NOW=186
+[[ $(credential_session_remaining "$record") == 1 ]]
+if credential_session_remaining "$record" 1 >/dev/null; then echo 'margin-expired session accepted' >&2; exit 1; fi
+TEST_NOW=187
+if credential_session_remaining "$record" >/dev/null; then echo 'expired session accepted' >&2; exit 1; fi
+if credential_session_deadline "$work/nonexistent" >/dev/null; then echo 'missing session accepted' >&2; exit 1; fi
+if credential_session_remaining "$work/nonexistent" >/dev/null; then echo 'missing session remaining accepted' >&2; exit 1; fi
+printf 'PASS: hidden/headless refusal, explicit reset, fixed deadline, remaining SSH TTL, expiry, cancellation, concurrent login and session helpers\n'

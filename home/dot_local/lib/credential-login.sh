@@ -33,6 +33,29 @@ credential_login_seconds() {
     printf '%s\n' "${seconds%%.*}"
 }
 
+credential_session_deadline() {
+    local record=${1:-"${XDG_RUNTIME_DIR:-$HOME/.ssh}/credential-session"}
+    local boot saved_boot='' deadline='' pid='' start='' saved_start=''
+    [[ -r $record ]] && read -r saved_boot deadline pid saved_start <"$record" || return 1
+    boot=$(</proc/sys/kernel/random/boot_id)
+    [[ $saved_boot == "$boot" && $deadline =~ ^[0-9]+$ &&
+       $pid =~ ^[0-9]+$ && -r /proc/$pid/stat ]] || return 1
+    start=$(awk '{print $22}' "/proc/$pid/stat")
+    [[ -n $start && $start == "$saved_start" ]] || return 1
+    printf '%s\n' "$deadline"
+}
+
+credential_session_remaining() {
+    local record=${1:-"${XDG_RUNTIME_DIR:-$HOME/.ssh}/credential-session"}
+    local margin=${2:-0}
+    local deadline now seconds
+    deadline=$(credential_session_deadline "$record") || return 1
+    now=$(credential_login_seconds)
+    seconds=$((deadline - now - margin))
+    (( seconds > 0 )) || return 1
+    printf '%d\n' "$seconds"
+}
+
 credential_login() {
     credential_login_visible || return 0
     local directory=${XDG_RUNTIME_DIR:-$HOME/.ssh}
@@ -53,13 +76,10 @@ credential_login() {
     (
         boot=$(</proc/sys/kernel/random/boot_id)
         now=$(credential_login_seconds)
-        if [[ -f $record ]]; then
-            read -r saved_boot deadline pid saved_start <"$record" || deadline=0
-            if [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/stat ]]; then
-                start=$(awk '{print $22}' "/proc/$pid/stat")
-            fi
-            if [[ $saved_boot != "$boot" || ! $deadline =~ ^[0-9]+$ ||
-                  -z $start || $start != "$saved_start" ]]; then deadline=0; fi
+        if deadline=$(credential_session_deadline "$record"); then
+            read -r _ _ pid start <"$record" || { deadline=0; pid=''; start=''; }
+        else
+            deadline=0
         fi
         if [[ ${1:-} == reset ]] || ((now >= deadline)) ||
            ! AK_INTERACTIVE_UNLOCK=0 "$HOME/.local/bin/ak" get ssh-key >/dev/null 2>&1; then

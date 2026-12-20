@@ -10,7 +10,26 @@ const bashScript = path.join(repositoryRoot, 'home/dot_local/bin/executable_clip
 const c1Symlink = path.join(repositoryRoot, 'home/dot_local/bin/symlink_c1');
 const psClip1Script = path.join(repositoryRoot, 'home/dot_local/bin/clip1.ps1');
 const psC1Script = path.join(repositoryRoot, 'home/dot_local/bin/c1.ps1');
+const pythonCore = path.join(repositoryRoot, 'home/dot_local/lib/clip1.py');
 const isLinux = process.platform === 'linux';
+
+let cachedUv;
+function resolveUv() {
+  if (cachedUv) return cachedUv;
+  if (process.platform === 'win32') {
+    const found = spawnSync('pwsh.exe', [
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      '(Get-Command -Name uv -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source',
+    ], { encoding: 'utf8' });
+    assert.equal(found.status, 0, found.stderr);
+    cachedUv = found.stdout.trim();
+    return cachedUv;
+  }
+  const found = spawnSync('/bin/bash', ['-c', 'command -v uv'], { encoding: 'utf8' });
+  assert.equal(found.status, 0, found.stderr);
+  cachedUv = found.stdout.trim();
+  return cachedUv;
+}
 
 function renderIgnoreForOs(operatingSystem, t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clip1-ignore-'));
@@ -84,9 +103,13 @@ exit 1
 }
 
 function runBashClip1(context, args, { input = undefined, envOverrides = {} } = {}) {
+  const realHome = process.env.HOME ?? context.home;
   const env = {
     PATH: `${context.bin}:/usr/bin:/bin`,
     HOME: context.home,
+    XDG_DATA_HOME: process.env.XDG_DATA_HOME ?? path.join(realHome, '.local/share'),
+    UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? path.join(realHome, '.cache/uv'),
+    CLIP1_UV: resolveUv(),
     CLIP_FILE: context.clipFile,
     WRITE_COUNT_FILE: context.writeCountFile,
     WSL_DISTRO_NAME: '',
@@ -94,6 +117,9 @@ function runBashClip1(context, args, { input = undefined, envOverrides = {} } = 
     WAYLAND_DISPLAY: '',
     ...envOverrides,
   };
+  if (process.env.UV_PYTHON_INSTALL_DIR) {
+    env.UV_PYTHON_INSTALL_DIR = process.env.UV_PYTHON_INSTALL_DIR;
+  }
   return spawnSync('/bin/bash', [bashScript, ...args], {
     encoding: 'utf8',
     env,
@@ -101,23 +127,21 @@ function runBashClip1(context, args, { input = undefined, envOverrides = {} } = 
   });
 }
 
-function runPwsh(args, { input = undefined } = {}) {
+function runPwsh(args, { input = undefined, env = process.env } = {}) {
   const pwsh = 'pwsh.exe';
   return spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-NonInteractive', ...args], {
     encoding: 'utf8',
     input,
+    env,
   });
 }
 
-function toWindowsPath(p) {
-  if (process.platform === 'win32') return p;
-  const converted = spawnSync('wslpath', ['-w', p], { encoding: 'utf8' });
-  assert.equal(converted.status, 0, converted.stderr);
-  return converted.stdout.trim();
-}
-
-test('symlink_c1 targets clip1 and chezmoiignore gates clip1/c1 per OS', (t) => {
+test('symlink_c1 targets clip1, core/launcher use LF, and chezmoiignore gates clip1/c1 per OS', (t) => {
   assert.equal(fs.readFileSync(c1Symlink, 'utf8').trim(), 'clip1');
+  const rawBash = fs.readFileSync(bashScript, 'utf8');
+  assert.ok(rawBash.startsWith('#!/usr/bin/env bash\n'));
+  assert.equal(rawBash.includes('\r'), false, 'executable_clip1 must not contain CR bytes');
+  assert.equal(fs.readFileSync(pythonCore, 'utf8').includes('\r'), false, 'clip1.py must not contain CR bytes');
 
   const linux = renderIgnoreForOs('linux', t);
   const windows = renderIgnoreForOs('windows', t);
@@ -126,6 +150,7 @@ test('symlink_c1 targets clip1 and chezmoiignore gates clip1/c1 per OS', (t) => 
     '.local/bin/c1',
     '.local/bin/clip1.ps1',
     '.local/bin/c1.ps1',
+    '.local/lib/clip1.py',
   ];
 
   assert.deepEqual(
@@ -205,59 +230,65 @@ test('Bash clip1 rejects empty input without clobbering the clipboard', { skip: 
   }
 });
 
-test('PowerShell 7 clip1.ps1 and c1.ps1 parse and flatten identically', (t) => {
+test('PowerShell 7 clip1.ps1 and c1.ps1 parse and flatten identically', { skip: process.platform !== 'win32' }, (t) => {
   const psCheck = runPwsh(['-Command', '$PSVersionTable.PSVersion.Major']);
   if (psCheck.status !== 0) {
     t.skip('pwsh.exe unavailable');
     return;
   }
 
-  const clip1Win = toWindowsPath(psClip1Script);
-  const c1Win = toWindowsPath(psC1Script);
+  const clip1Win = psClip1Script;
+  const c1Win = psC1Script;
+  const env = { ...process.env, CLIP1_UV: resolveUv() };
 
   // Parse-check both PowerShell scripts for syntax errors.
   const parseResult = runPwsh([
     '-Command',
-    `$files = @('${clip1Win}', '${c1Win}');
+    `$ErrorActionPreference = 'Stop'
+$files = @('${clip1Win}', '${c1Win}');
 foreach ($f in $files) {
   $tokens = $null; $errors = $null
   $null = [System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$tokens, [ref]$errors)
   if ($errors.Count -gt 0) { throw "Parse error in $($f): $($errors[0].Message)" }
 }
 Write-Output 'PARSE_OK'`,
-  ]);
+  ], { env });
   assert.equal(parseResult.status, 0, parseResult.stderr);
   assert.equal(parseResult.stdout.trim(), 'PARSE_OK');
 
   // Exercise wrapped command + continuations + internal spaces via c1.ps1 (--no-copy leaves live clipboard untouched).
   const cmdResult = runPwsh([
     '-Command',
-    `$text = "  chezmoi apply \\\`r\`n    --verbose \\\`n    --message \`"hello   world\`" \`\`\`n    --dry-run  "
+    `$ErrorActionPreference = 'Stop'
+$text = "  chezmoi apply \\\`r\`n    --verbose \\\`n    --message \`"hello   world\`" \`\`\`n    --dry-run  "
 $text | & '${c1Win}' --no-copy`,
-  ]);
+  ], { env });
   assert.equal(cmdResult.status, 0, cmdResult.stderr);
   assert.equal(cmdResult.stdout.trim(), 'chezmoi apply --verbose --message "hello   world" --dry-run');
 
   // Exercise -n / --no-space on hard-wrapped URL and Windows path.
   const urlResult = runPwsh([
     '-Command',
-    `"  https://github.com/jchidley/dot\`n  files/blob/main/README.md" | & '${clip1Win}' -n --no-copy`,
-  ]);
+    `$ErrorActionPreference = 'Stop'
+"  https://github.com/jchidley/dot\`n  files/blob/main/README.md" | & '${clip1Win}' -n --no-copy`,
+  ], { env });
   assert.equal(urlResult.status, 0, urlResult.stderr);
   assert.equal(urlResult.stdout.trim(), 'https://github.com/jchidley/dotfiles/blob/main/README.md');
 
   const pathResult = runPwsh([
     '-Command',
-    `"  C:\\Users\\\`n  jackc\\git\\dotfiles" | & '${clip1Win}' --no-space --no-copy`,
-  ]);
+    `$ErrorActionPreference = 'Stop'
+"  C:\\Users\\\`n  jackc\\git\\dotfiles" | & '${clip1Win}' --no-space --no-copy`,
+  ], { env });
   assert.equal(pathResult.status, 0, pathResult.stderr);
   assert.equal(pathResult.stdout.trim(), 'C:\\Users\\jackc\\git\\dotfiles');
 
   // Empty input must exit 1 without mutating clipboard.
   const emptyResult = runPwsh([
     '-Command',
-    `"   \`n  " | & '${clip1Win}' --no-copy`,
-  ]);
+    `$ErrorActionPreference = 'Stop'
+"   \`n  " | & '${clip1Win}' --no-copy`,
+  ], { env });
   assert.equal(emptyResult.status, 1);
   assert.match(emptyResult.stderr, /input is empty/);
 });

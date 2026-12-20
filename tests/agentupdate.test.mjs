@@ -12,18 +12,22 @@ const pythonCore = path.join(repositoryRoot, 'home/dot_local/lib/agentupdate.py'
 const isLinux = process.platform === 'linux';
 const AGENTS = ['pi', 'agy', 'codex', 'claude'];
 
+let cachedUv;
 function resolveUv() {
+  if (cachedUv) return cachedUv;
   if (process.platform === 'win32') {
     const found = spawnSync('pwsh.exe', [
       '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
       '(Get-Command -Name uv -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source',
     ], { encoding: 'utf8' });
     assert.equal(found.status, 0, found.stderr);
-    return found.stdout.trim();
+    cachedUv = found.stdout.trim();
+    return cachedUv;
   }
   const found = spawnSync('/bin/bash', ['-c', 'command -v uv'], { encoding: 'utf8' });
   assert.equal(found.status, 0, found.stderr);
-  return found.stdout.trim();
+  cachedUv = found.stdout.trim();
+  return cachedUv;
 }
 
 function renderIgnoreForOs(operatingSystem, t) {

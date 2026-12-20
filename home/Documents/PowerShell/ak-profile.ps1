@@ -46,17 +46,7 @@ export AK_INTERACTIVE_UNLOCK=0 AK_DIR="$HOME/git/ak"
 ak="$AK_DIR/bin/ak"
 services=(@SERVICES@)
 record="${XDG_RUNTIME_DIR:-$HOME/.ssh}/credential-session"
-remaining() {
-    local boot deadline pid start up rest
-    [[ -r $record ]] && read -r boot deadline pid start <"$record" || return 1
-    [[ $boot == "$(</proc/sys/kernel/random/boot_id)" && $deadline =~ ^[0-9]+$ &&
-       $pid =~ ^[0-9]+$ && -r /proc/$pid/stat &&
-       $start == "$(awk '{print $22}' "/proc/$pid/stat")" ]] || return 1
-    read -r up rest </proc/uptime
-    local seconds=$((deadline - ${up%%.*} - 1))
-    (( seconds > 0 )) || return 1
-    printf '%d' "$seconds"
-}
+source "$HOME/.local/lib/credential-login.sh"
 stamp() {
     {
         printf '%s\n' "$WSL_DISTRO_NAME" "${services[@]}"
@@ -66,7 +56,7 @@ stamp() {
         done
     } | sha256sum | cut -d' ' -f1
 }
-ttl=$(remaining) || ttl=0
+ttl=$(credential_session_remaining "$record" 1) || ttl=0
 fingerprint=-
 if (( ttl > 0 )); then
     fingerprint=$(stamp 2>/dev/null) || fingerprint=-
@@ -82,7 +72,7 @@ for service in "${services[@]}"; do
     if (( ttl > 0 )); then value=$("$ak" get "$service" 2>/dev/null) || value=; fi
     printf '%s\0%s\0' "$name" "$value"
 done
-remaining || printf '0'
+printf '%s' "$(credential_session_remaining "$record" 1 || printf '0')"
 '@
     $bash = $bash.Replace('@SERVICES@', ($Services -join ' ')).Replace('@PREVIOUS@', $Previous)
     $result = & "$HOME/git/agent-skills/skills/windows-env/Invoke-WslExec.ps1" `

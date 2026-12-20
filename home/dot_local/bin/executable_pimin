@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# jpimin uses the development launcher and its own tool defaults.
-command=pi
-fixed=(-ne -ns -np -nc --no-themes --no-approve)
-tools=read,bash,edit,write
-if [[ "${0##*/}" == jpimin ]]; then
-  command=jpi
-else
-  fixed+=(-e builtin:codemode --no-mcp)
-  tools+=,codemode
+script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+script="$(dirname -- "$script_dir")/lib/pimin.py"
+if [[ ! -r "$script" ]]; then
+  printf '%s: missing core script: %s\n' "${0##*/}" "$script" >&2
+  exit 1
 fi
 
-exec "$command" "${fixed[@]}" --tools "$tools" "$@"
+if [[ -n "${PIMIN_UV:-}" ]]; then
+  uv_bin="$PIMIN_UV"
+elif command -v uv >/dev/null 2>&1; then
+  uv_bin="$(command -v uv)"
+else
+  uv_bin="$script_dir/uv"
+fi
+
+if [[ ! -x "$uv_bin" ]]; then
+  printf '%s: uv not found on PATH (expected %s)\n' "${0##*/}" "$uv_bin" >&2
+  exit 1
+fi
+
+PIMIN_INVOKED_AS="${0##*/}" exec "$uv_bin" run --no-project --offline -- python "$script" "$@"

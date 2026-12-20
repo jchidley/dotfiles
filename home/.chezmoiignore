@@ -7,6 +7,7 @@ Documents
 .local/bin/clip1.ps1
 .local/bin/c1.ps1
 .local/bin/agentupdate.ps1
+.local/bin/pimin.ps1
 {{ end }}
 {{ if eq .chezmoi.os "windows" }}
 # Windows reserved device names (cause "unsupported file type" errors)
