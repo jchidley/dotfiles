@@ -23,7 +23,8 @@ prn
 .config/helix
 .config/herdr
 .gnupg
-.local/lib
+.local/lib/credential-agent.sh
+.local/lib/credential-login.sh
 .local/bin/jpi
 .local/bin/jpimin
 .local/bin/pimin
@@ -50,6 +51,9 @@ AppData/Local/dotfiles/icons/openlogo-nd.svg
 .claude/.claude/
 
 # Development and build artifacts
+**/__pycache__
+**/__pycache__/**
+**/*.pyc
 *.log
 *.tmp
 *.bak

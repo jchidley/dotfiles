@@ -8,8 +8,23 @@ import test from 'node:test';
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 const bashScript = path.join(repositoryRoot, 'home/dot_local/bin/executable_agentupdate');
 const psScript = path.join(repositoryRoot, 'home/dot_local/bin/agentupdate.ps1');
+const pythonCore = path.join(repositoryRoot, 'home/dot_local/lib/agentupdate.py');
 const isLinux = process.platform === 'linux';
 const AGENTS = ['pi', 'agy', 'codex', 'claude'];
+
+function resolveUv() {
+  if (process.platform === 'win32') {
+    const found = spawnSync('pwsh.exe', [
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      '(Get-Command -Name uv -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source',
+    ], { encoding: 'utf8' });
+    assert.equal(found.status, 0, found.stderr);
+    return found.stdout.trim();
+  }
+  const found = spawnSync('/bin/bash', ['-c', 'command -v uv'], { encoding: 'utf8' });
+  assert.equal(found.status, 0, found.stderr);
+  return found.stdout.trim();
+}
 
 function renderIgnoreForOs(operatingSystem, t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentupdate-ignore-'));
@@ -64,9 +79,11 @@ function createPwshFixture({ agents = AGENTS, exitCodes = {} } = {}) {
 }
 
 function runPwshAgentupdate(context, args = []) {
+  const uvExe = resolveUv();
   const argLiterals = args.map(psSingleQuote).join(' ');
   const command = [
     "$ErrorActionPreference = 'Stop'",
+    `$env:AGENTUPDATE_UV = ${psSingleQuote(uvExe)}`,
     `$env:PATH = ${psSingleQuote(context.bin)}`,
     `$env:AGENTUPDATE_LOG = ${psSingleQuote(context.logFile)}`,
     `& ${psSingleQuote(psScript)} ${argLiterals}`.trim(),
@@ -104,13 +121,18 @@ exit ${code}
 }
 
 function runBashAgentupdate(context, args = []) {
+  const env = {
+    PATH: `${context.bin}:/usr/bin:/bin`,
+    HOME: process.env.HOME ?? context.dir,
+    AGENTUPDATE_UV: resolveUv(),
+    AGENTUPDATE_LOG: context.logFile,
+  };
+  for (const key of ['XDG_DATA_HOME', 'UV_PYTHON_INSTALL_DIR', 'UV_CACHE_DIR']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
   return spawnSync('/bin/bash', [bashScript, ...args], {
     encoding: 'utf8',
-    env: {
-      PATH: `${context.bin}:/usr/bin:/bin`,
-      HOME: context.dir,
-      AGENTUPDATE_LOG: context.logFile,
-    },
+    env,
   });
 }
 
@@ -240,12 +262,16 @@ function assertMatchesMatrix(t, { createFixture, run }) {
   });
 }
 
-test('chezmoiignore gates agentupdate per OS', (t) => {
+test('chezmoiignore gates agentupdate launchers per OS and deploys shared Python core everywhere', (t) => {
   const linux = renderIgnoreForOs('linux', t);
   const windows = renderIgnoreForOs('windows', t);
   const targets = [
     '.local/bin/agentupdate',
     '.local/bin/agentupdate.ps1',
+    '.local/lib',
+    '.local/lib/agentupdate.py',
+    '.local/lib/credential-agent.sh',
+    '.local/lib/credential-login.sh',
   ];
 
   assert.deepEqual(
@@ -254,14 +280,21 @@ test('chezmoiignore gates agentupdate per OS', (t) => {
   );
   assert.deepEqual(
     windows.filter((line) => targets.includes(line)),
-    ['.local/bin/agentupdate'],
+    [
+      '.local/lib/credential-agent.sh',
+      '.local/lib/credential-login.sh',
+      '.local/bin/agentupdate',
+    ],
   );
 });
 
-test('executable_agentupdate has bash shebang and LF line endings', () => {
-  const raw = fs.readFileSync(bashScript, 'utf8');
-  assert.ok(raw.startsWith('#!/usr/bin/env bash\n'), 'expected #!/usr/bin/env bash shebang with LF');
-  assert.equal(raw.includes('\r'), false, 'executable_agentupdate must not contain CR bytes');
+test('executable_agentupdate and agentupdate.py use LF line endings', () => {
+  const rawBash = fs.readFileSync(bashScript, 'utf8');
+  assert.ok(rawBash.startsWith('#!/usr/bin/env bash\n'), 'expected #!/usr/bin/env bash shebang with LF');
+  assert.equal(rawBash.includes('\r'), false, 'executable_agentupdate must not contain CR bytes');
+
+  const rawPy = fs.readFileSync(pythonCore, 'utf8');
+  assert.equal(rawPy.includes('\r'), false, 'agentupdate.py must not contain CR bytes');
 });
 
 test('PowerShell 7 agentupdate.ps1 parses and satisfies CLI contract', { skip: process.platform !== 'win32' }, (t) => {
