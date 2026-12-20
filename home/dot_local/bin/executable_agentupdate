@@ -10,9 +10,9 @@ Usage: agentupdate [OPTIONS] [AGENT...]
 Update installed agent CLIs (default: pi, agy, codex, claude).
 
 Options:
-      --extensions  Run `pi update --all` to update pi and extensions
-      --fail-fast   Stop after the first failed agent
-  -h, --help        Show this help message
+      --no-extensions  Skip pi extensions (default runs `pi update --all`)
+      --fail-fast      Stop after the first failed agent
+  -h, --help           Show this help message
 EOF
 }
 
@@ -44,14 +44,14 @@ contains_value() {
   return 1
 }
 
-include_extensions=0
+include_extensions=1
 fail_fast=0
 requested_agents=()
 
 while (($# > 0)); do
   case "$1" in
-    --extensions)
-      include_extensions=1
+    --no-extensions)
+      include_extensions=0
       shift
       ;;
     --fail-fast)

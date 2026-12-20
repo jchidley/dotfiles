@@ -12,13 +12,13 @@ Usage: agentupdate [OPTIONS] [AGENT...]
 Update installed agent CLIs (default: pi, agy, codex, claude).
 
 Options:
-      --extensions, -Extensions  Run `pi update --all` to update pi and extensions
-      --fail-fast, -FailFast     Stop after the first failed agent
-  -h, --help, -Help              Show this help message
+      --no-extensions, -NoExtensions  Skip pi extensions (default runs `pi update --all`)
+      --fail-fast, -FailFast          Stop after the first failed agent
+  -h, --help, -Help                   Show this help message
 '@
 }
 
-$includeExtensions = $false
+$includeExtensions = $true
 $failFast = $false
 $requestedAgents = [System.Collections.Generic.List[string]]::new()
 $parsingOptions = $true
@@ -27,8 +27,8 @@ foreach ($arg in $args) {
     $textArg = [string]$arg
     if ($parsingOptions) {
         switch -CaseSensitive ($textArg) {
-            { $_ -in @('--extensions', '-Extensions', '-extensions') } {
-                $includeExtensions = $true
+            { $_ -in @('--no-extensions', '-NoExtensions', '-noextensions') } {
+                $includeExtensions = $false
                 continue
             }
             { $_ -in @('--fail-fast', '-FailFast', '-failfast') } {

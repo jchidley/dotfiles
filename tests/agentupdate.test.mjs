@@ -133,7 +133,7 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, ['--help']);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Usage: agentupdate \[OPTIONS\] \[AGENT\.\.\.\]/);
-    assert.match(result.stdout, /--extensions/);
+    assert.match(result.stdout, /--no-extensions/);
     assert.match(result.stdout, /--fail-fast/);
     assert.deepEqual(readCalls(ctx.logFile), []);
   });
@@ -142,35 +142,35 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, []);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(readCalls(ctx.logFile), [
-      'pi update',
-      'agy update',
-      'codex update',
-      'claude update',
-    ]);
-    assert.match(result.stdout, /==> pi update/);
-    assert.match(result.stdout, /==> agy update/);
-    assert.match(result.stdout, /==> codex update/);
-    assert.match(result.stdout, /==> claude update/);
-    assert.match(result.stdout, /Summary:\r?\n  pi      ok\r?\n  agy     ok\r?\n  codex   ok\r?\n  claude  ok/);
-  });
-
-  runCase('extensions flag', {}, (ctx) => {
-    const result = run(ctx, ['--extensions']);
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readCalls(ctx.logFile), [
       'pi update --all',
       'agy update',
       'codex update',
       'claude update',
     ]);
     assert.match(result.stdout, /==> pi update --all/);
+    assert.match(result.stdout, /==> agy update/);
+    assert.match(result.stdout, /==> codex update/);
+    assert.match(result.stdout, /==> claude update/);
+    assert.match(result.stdout, /Summary:\r?\n  pi      ok\r?\n  agy     ok\r?\n  codex   ok\r?\n  claude  ok/);
+  });
+
+  runCase('no-extensions flag', {}, (ctx) => {
+    const result = run(ctx, ['--no-extensions']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readCalls(ctx.logFile), [
+      'pi update',
+      'agy update',
+      'codex update',
+      'claude update',
+    ]);
+    assert.match(result.stdout, /==> pi update\r?\n/);
   });
 
   runCase('continue on failure default', { exitCodes: { agy: 2 } }, (ctx) => {
     const result = run(ctx, []);
     assert.equal(result.status, 1);
     assert.deepEqual(readCalls(ctx.logFile), [
-      'pi update',
+      'pi update --all',
       'agy update',
       'codex update',
       'claude update',
@@ -182,7 +182,7 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, ['--fail-fast']);
     assert.equal(result.status, 1);
     assert.deepEqual(readCalls(ctx.logFile), [
-      'pi update',
+      'pi update --all',
       'agy update',
     ]);
     assert.match(result.stdout, /Summary:\r?\n  pi      ok\r?\n  agy     failed \(exit 2\)\r?\n  codex   not run\r?\n  claude  not run/);
@@ -192,7 +192,7 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, []);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(readCalls(ctx.logFile), [
-      'pi update',
+      'pi update --all',
       'agy update',
       'claude update',
     ]);
@@ -204,7 +204,7 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, ['pi', 'claude', 'pi']);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(readCalls(ctx.logFile), [
-      'pi update',
+      'pi update --all',
       'claude update',
     ]);
     assert.match(result.stdout, /Summary:\r?\n  pi      ok\r?\n  claude  ok/);
@@ -214,7 +214,7 @@ function assertMatchesMatrix(t, { createFixture, run }) {
     const result = run(ctx, ['codex', 'pi']);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /agentupdate: codex not found on PATH/);
-    assert.deepEqual(readCalls(ctx.logFile), ['pi update']);
+    assert.deepEqual(readCalls(ctx.logFile), ['pi update --all']);
     assert.match(result.stdout, /Summary:\r?\n  codex   missing \(not found\)\r?\n  pi      ok/);
   });
 
@@ -289,9 +289,9 @@ Write-Output 'PARSE_OK'`,
   // Also verify PowerShell-style parameter aliases.
   const ctx = createPwshFixture();
   try {
-    const result = runPwshAgentupdate(ctx, ['-Extensions', 'pi']);
+    const result = runPwshAgentupdate(ctx, ['-NoExtensions', 'pi']);
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(readCalls(ctx.logFile), ['pi update --all']);
+    assert.deepEqual(readCalls(ctx.logFile), ['pi update']);
   } finally {
     fs.rmSync(ctx.dir, { recursive: true, force: true });
   }
