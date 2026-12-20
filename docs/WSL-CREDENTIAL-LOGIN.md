@@ -11,7 +11,7 @@ Set `AK_PROFILE_REFRESH=0` in the launching environment for cached-only startup.
 
 ## GitHub access for agents
 
-Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, and Windows `gh` uses its native keyring. WSL does not borrow either credential. In a trusted WSL login, the managed direnv profile requests the GitHub token from AK; Git for github.com and gist.github.com delegates HTTPS authentication to `gh`. The vault window does not disable a GitHub token still present in a shell or tool environment. Use a provider-expiring token in AK. Do not use `gh auth login` to create a second, persistent WSL login. Without the token, authenticated operations should fail rather than fall back to a plaintext `hosts.yml` credential.
+Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, and Windows `gh` uses its native keyring. WSL does not borrow either credential. `github` is not listed in `~/.envrc`, so PowerShell does not shadow Windows `gh` with the AK token. On Linux/WSL, Git for `github.com` and `gist.github.com` calls `~/.local/bin/ak-git-credential`, and `~/.local/bin/gh` wraps `/usr/bin/gh`; both retrieve `github` on demand from cached-only AK within the 20-hour GPG window without exporting `GITHUB_TOKEN` into the ambient shell. Linux Git sets `[credential] interactive = never`, and `ak-git-credential` emits `quit=1` when locked or disabled (`AK_GITHUB_DISABLED=1`), so headless operations fail fast instead of hanging. Keep `~/.config/gh/hosts.yml` absent or free of tokens; do not use `gh auth login` to create a second, persistent WSL login. The vault window does not disable a GitHub token already passed directly to a process. Use a provider-expiring token in AK.
 
 Choose isolation at launch. A local-only agent can edit, diff and commit without GitHub credentials. Do not start an isolated agent with the whole trusted direnv environment or expose Windows drives/interop, AK/GPG/SSH agent sockets, or the trusted home directory. Give a run that needs GitHub only the repository access and lifetime its work requires; a trusted host process can push its reviewed commits instead. A token already passed to a process remains usable until GitHub expires or revokes it, even after the local unlock window closes.
 
@@ -22,6 +22,9 @@ Choose isolation at launch. A local-only agent can edit, diff and commit without
 - `scripts/configure-windows-terminal.ps1` manages the configured Debian WSL distro's explicit login-Bash launch without imposing Bash on other distros such as Alpine.
 - `home/dot_local/lib/credential-login.sh` owns prompt eligibility, serialization and the fixed deadline.
 - `home/dot_local/lib/credential-agent.sh` owns the persistent OpenSSH agent and key loading.
+- `home/dot_local/bin/executable_gh` wraps `/usr/bin/gh` on Linux/WSL to supply `GITHUB_TOKEN` on demand from cached-only AK.
+- `home/dot_gitconfig.tmpl` configures Git Credential Manager on Windows and `[credential] interactive = never` plus `ak-git-credential` for `github.com` and `gist.github.com` on Linux.
+- AK's `bin/ak-git-credential` supplies cached-only GitHub HTTPS credentials to Git and emits `quit=1` when locked or disabled.
 - AK's `bin/ak` permits pinentry only for the coordinator's explicit `AK_INTERACTIVE_UNLOCK=1` opt-in with a usable terminal. Other `get` calls fail promptly if locked.
 - `home/Documents/PowerShell/ak-profile.ps1` runs the unlock check directly on the console with `wsl.exe` and uses `windows-env` only for buffered, noninteractive reads.
 

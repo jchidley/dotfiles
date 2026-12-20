@@ -113,3 +113,4 @@ printf '%s\n' 'credential-agent tests passed'
 bash "$repo/tests/credential-agent/test-login.sh"
 bash "$repo/tests/credential-agent/test-ak-prompt-policy.sh" "$ak_bin"
 bash "$repo/tests/credential-agent/test-login-real.sh" "$ak_bin"
+bash "$repo/tests/credential-agent/test-github-helpers.sh"

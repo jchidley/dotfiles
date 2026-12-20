@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Wrapper for GitHub CLI on Linux/WSL that supplies GITHUB_TOKEN on demand from
+# cached-only ak without exporting it into the ambient shell environment.
+self="$(readlink -f -- "${BASH_SOURCE[0]}")"
+real_gh=""
+IFS=: read -r -a path_dirs <<< "${PATH:-}"
+for dir in "${path_dirs[@]}"; do
+    [[ -n "$dir" ]] || continue
+    candidate="$dir/gh"
+    if [[ -x "$candidate" && ! -d "$candidate" ]]; then
+        resolved="$(readlink -f -- "$candidate" || true)"
+        if [[ -n "$resolved" && "$resolved" != "$self" ]]; then
+            real_gh="$candidate"
+            break
+        fi
+    fi
+done
+if [[ -z "$real_gh" && -x /usr/bin/gh && "$(readlink -f -- /usr/bin/gh)" != "$self" ]]; then
+    real_gh=/usr/bin/gh
+fi
+if [[ -z "$real_gh" ]]; then
+    printf 'gh: real gh binary not found.\n' >&2
+    exit 127
+fi
+
+if [[ -n "${GITHUB_TOKEN:-}" || -n "${GH_TOKEN:-}" || "${AK_GITHUB_DISABLED:-0}" == "1" ]]; then
+    exec "$real_gh" "$@"
+fi
+
+case "${1:-}" in
+    --version|-v|version|--help|-h|help|completion)
+        exec "$real_gh" "$@"
+        ;;
+esac
+
+ak_bin=""
+if [[ -n "${AK_BIN:-}" && -x "${AK_BIN}" ]]; then
+    ak_bin="${AK_BIN}"
+elif [[ -x "$HOME/.local/bin/ak" ]]; then
+    ak_bin="$HOME/.local/bin/ak"
+elif [[ -x "$HOME/git/ak/bin/ak" ]]; then
+    ak_bin="$HOME/git/ak/bin/ak"
+elif command -v ak >/dev/null 2>&1; then
+    ak_bin="$(command -v ak)"
+fi
+
+token=""
+if [[ -n "$ak_bin" ]]; then
+    token="$(AK_INTERACTIVE_UNLOCK=0 "$ak_bin" get github 2>/dev/null || true)"
+    token="${token%$'\r'}"
+fi
+
+if [[ -n "$token" && "$token" != *$'\n'* ]]; then
+    GITHUB_TOKEN="$token" exec "$real_gh" "$@"
+fi
+
+printf 'gh: AK vault is locked or github token unavailable; run credential-unlock.\n' >&2
+exec "$real_gh" "$@"

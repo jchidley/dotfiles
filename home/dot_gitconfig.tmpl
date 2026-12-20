@@ -23,11 +23,13 @@
 {{- if eq .chezmoi.os "windows" }}
 [credential "helperselector"]
 	selected = manager
-{{- else if eq .chezmoi.osRelease.id "debian" }}
+{{- else if eq .chezmoi.os "linux" }}
+[credential]
+	interactive = never
 [credential "https://github.com"]
 	helper =
-	helper = !/usr/bin/gh auth git-credential
+	helper = !"$HOME/.local/bin/ak-git-credential"
 [credential "https://gist.github.com"]
 	helper =
-	helper = !/usr/bin/gh auth git-credential
+	helper = !"$HOME/.local/bin/ak-git-credential"
 {{- end }}

@@ -273,6 +273,7 @@ AK_REPO="$HOME/git/ak"
 if [[ -x "$AK_REPO/bin/ak" ]]; then
   run ln -sfn "$AK_REPO/bin/ak" "$HOME/.local/bin/ak"
   [[ ! -x "$AK_REPO/bin/ak-ssh-askpass" ]] || run ln -sfn "$AK_REPO/bin/ak-ssh-askpass" "$HOME/.local/bin/ak-ssh-askpass"
+  [[ ! -x "$AK_REPO/bin/ak-git-credential" ]] || run ln -sfn "$AK_REPO/bin/ak-git-credential" "$HOME/.local/bin/ak-git-credential"
   run mkdir -p "$HOME/.config/direnv/lib"
   run ln -sfn "$AK_REPO/integrations/direnv.sh" "$HOME/.config/direnv/lib/ak.sh"
 fi

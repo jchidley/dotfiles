@@ -4,15 +4,16 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bootstrap="$root/debian-bootstrap-safe.sh"
 bash_custom="$root/../../home/dot_bashrc_custom"
+gh_wrapper="$root/../../home/dot_local/bin/executable_gh"
 web_search="$root/../../home/dot_local/bin/executable_web-search"
 herdr_helix="$root/../../home/dot_local/bin/executable_herdr-helix"
 hh_link="$root/../../home/dot_local/bin/symlink_hh"
 template="$root/../../home/run_onchange_after_20-wsl-config.sh.tmpl"
 terminal_windows_template="$root/../../home/run_onchange_after_50-windows-terminal.ps1.tmpl"
 
-bash -n "$bootstrap" "$bash_custom" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
+bash -n "$bootstrap" "$bash_custom" "$gh_wrapper" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x "$bootstrap" "$herdr_helix" "$root/setup-rust.sh"
+  shellcheck -x "$bootstrap" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
 fi
 
 ! grep -q 'releases/latest' "$bootstrap"
@@ -39,7 +40,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home/git/ak/bin" "$tmp/home/.local/share/chezmoi/.git"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/home/git/ak/bin/ak"
-chmod 0755 "$tmp/home/git/ak/bin/ak"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/home/git/ak/bin/ak-git-credential"
+chmod 0755 "$tmp/home/git/ak/bin/ak" "$tmp/home/git/ak/bin/ak-git-credential"
 manifest="$tmp/workspace-repos.tsv"
 cat >"$manifest" <<'EOF'
 # group	kind	repository	destination	profiles
@@ -65,6 +67,7 @@ for output in "$first" "$second"; do
   grep -q 'ln -sfn /usr/bin/fdfind .*\.local/bin/fd' <<<"$output"
   grep -q 'git clone https://github.com/example/tools.git' <<<"$output"
   grep -q 'standard passphrase-protected GPG identity' <<<"$output"
+  grep -q 'ln -sfn .*ak-git-credential .*\.local/bin/ak-git-credential' <<<"$output"
   grep -q 'ln -sfn .*\.local/share/chezmoi .*git/dotfiles' <<<"$output"
   grep -q 'Bootstrap complete' <<<"$output"
 done

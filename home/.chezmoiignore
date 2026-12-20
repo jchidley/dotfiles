@@ -38,6 +38,7 @@ prn
 .local/bin/clip1
 .local/bin/c1
 .local/bin/agentupdate
+.local/bin/gh
 {{ end }}
 
 # Source-only icon assets (not rendered home state)
