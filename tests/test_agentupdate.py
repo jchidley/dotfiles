@@ -2,31 +2,36 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "home" / "dot_local" / "lib" / "agentupdate.py"
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
+from _helpers import (  # noqa: E402
+    IS_LINUX,
+    IS_WINDOWS,
+    REPO_ROOT,
+    load_lib,
+    ps_single_quote,
+    render_chezmoiignore,
+    resolve_uv,
+    run_pwsh,
+    uv_env_overrides,
+    write_executable,
+)
 
-def load_module():
-    spec = importlib.util.spec_from_file_location("agentupdate", MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    import sys
-
-    sys.dont_write_bytecode = True
-    lib_dir = str(MODULE_PATH.parent)
-    if lib_dir not in sys.path:
-        sys.path.insert(0, lib_dir)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-agentupdate = load_module()
+agentupdate = load_lib("agentupdate")
+BASH_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "executable_agentupdate"
+PS_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "agentupdate.ps1"
+PYTHON_CORE = REPO_ROOT / "home" / "dot_local" / "lib" / "agentupdate.py"
+WIN_EXEC_LIB = REPO_ROOT / "home" / "dot_local" / "lib" / "_win_exec.py"
+AGENTS = ("pi", "agy", "codex", "claude")
 
 
 class ParseArgsTests(unittest.TestCase):
@@ -246,6 +251,255 @@ class ResolveCommandTests(unittest.TestCase):
                 [str(tool)],
             )
             self.assertIsNone(agentupdate.resolve_command("agy", is_windows=False, path=tmp))
+
+
+class AgentUpdateLauncherTests(unittest.TestCase):
+    def _read_calls(self, log_file: Path) -> list[str]:
+        raw = log_file.read_text(encoding="utf-8").strip()
+        return raw.splitlines() if raw else []
+
+    def _create_bash_fixture(
+        self,
+        *,
+        agents: tuple[str, ...] = AGENTS,
+        exit_codes: dict[str, int] | None = None,
+    ) -> tuple[tempfile.TemporaryDirectory[str], Path, Path]:
+        tmpdir = tempfile.TemporaryDirectory(prefix="agentupdate-sh-")
+        root = Path(tmpdir.name)
+        bin_dir = root / "bin"
+        log_file = root / "calls.log"
+        bin_dir.mkdir()
+        log_file.write_text("", encoding="utf-8")
+        codes = exit_codes or {}
+        for agent in agents:
+            code = codes.get(agent, 0)
+            write_executable(
+                bin_dir / agent,
+                f"#!/usr/bin/env bash\n"
+                f"set -euo pipefail\n"
+                f"printf '%s %s\\n' '{agent}' \"$*\" >> \"$AGENTUPDATE_LOG\"\n"
+                f"printf '%s stub output\\n' '{agent}'\n"
+                f"exit {code}\n",
+            )
+        return tmpdir, bin_dir, log_file
+
+    def _run_bash(
+        self,
+        root: Path,
+        bin_dir: Path,
+        log_file: Path,
+        args: list[str],
+    ) -> subprocess.CompletedProcess[str]:
+        env = {
+            **uv_env_overrides(),
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "HOME": os.environ.get("HOME", str(root)),
+            "AGENTUPDATE_UV": resolve_uv(),
+            "AGENTUPDATE_LOG": str(log_file),
+        }
+        return subprocess.run(
+            ["/bin/bash", str(BASH_SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            check=False,
+        )
+
+    def _create_pwsh_fixture(
+        self,
+        *,
+        agents: tuple[str, ...] = AGENTS,
+        exit_codes: dict[str, int] | None = None,
+    ) -> tuple[tempfile.TemporaryDirectory[str], Path, Path]:
+        tmpdir = tempfile.TemporaryDirectory(prefix="agentupdate-ps-")
+        root = Path(tmpdir.name)
+        bin_dir = root / "bin"
+        log_file = root / "calls.log"
+        bin_dir.mkdir()
+        log_file.write_text("", encoding="utf-8")
+        codes = exit_codes or {}
+        for agent in agents:
+            code = codes.get(agent, 0)
+            stub = (
+                f'Add-Content -LiteralPath $env:AGENTUPDATE_LOG -Value ("{agent} " + ($args -join \' \'))\n'
+                f'Write-Output "{agent} stub output"\n'
+                f"exit {code}\n"
+            )
+            (bin_dir / f"{agent}.ps1").write_text(stub, encoding="utf-8")
+        return tmpdir, bin_dir, log_file
+
+    def _run_pwsh_launcher(
+        self,
+        _root: Path,
+        bin_dir: Path,
+        log_file: Path,
+        args: list[str],
+    ) -> subprocess.CompletedProcess[str]:
+        arg_literals = " ".join(ps_single_quote(a) for a in args)
+        command = "\n".join(
+            [
+                "$ErrorActionPreference = 'Stop'",
+                f"$env:AGENTUPDATE_UV = {ps_single_quote(resolve_uv())}",
+                f"$env:PATH = {ps_single_quote(str(bin_dir))}",
+                f"$env:AGENTUPDATE_LOG = {ps_single_quote(str(log_file))}",
+                f"& {ps_single_quote(str(PS_SCRIPT))} {arg_literals}".strip(),
+                "exit $LASTEXITCODE",
+            ]
+        )
+        return run_pwsh(["-Command", command])
+
+    def _assert_matches_matrix(self, create_fixture, run_fn) -> None:
+        cases = [
+            ("help", ["--help"], AGENTS, None),
+            ("default order", [], AGENTS, None),
+            ("no-extensions flag", ["--no-extensions"], AGENTS, None),
+            ("continue on failure default", [], AGENTS, {"agy": 2}),
+            ("fail-fast", ["--fail-fast"], AGENTS, {"agy": 2}),
+            ("missing CLI skipped in default mode", [], ("pi", "agy", "claude"), None),
+            ("explicit subset deduplicated", ["pi", "claude", "pi"], AGENTS, None),
+            ("explicit missing CLI fails", ["codex", "pi"], ("pi", "agy", "claude"), None),
+            ("explicit missing CLI fail-fast", ["--fail-fast", "codex", "pi"], ("pi", "agy", "claude"), None),
+            ("unknown option rejected", ["--nope"], AGENTS, None),
+            ("unknown agent rejected", ["pi", "unknown"], AGENTS, None),
+        ]
+        results = {}
+        for name, args, agents, exit_codes in cases:
+            tmpdir, bin_dir, log_file = create_fixture(agents=agents, exit_codes=exit_codes)
+            try:
+                res = run_fn(Path(tmpdir.name), bin_dir, log_file, args)
+                results[name] = (res, self._read_calls(log_file))
+            finally:
+                tmpdir.cleanup()
+
+        res, calls = results["help"]
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertRegex(res.stdout, r"Usage: agentupdate \[OPTIONS\] \[AGENT\.\.\.\]")
+        self.assertIn("--no-extensions", res.stdout)
+        self.assertIn("--fail-fast", res.stdout)
+        self.assertEqual(calls, [])
+
+        res, calls = results["default order"]
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(calls, ["pi update --all", "agy update", "codex update", "claude update"])
+        for header in ("==> pi update --all", "==> agy update", "==> codex update", "==> claude update"):
+            self.assertIn(header, res.stdout)
+        self.assertRegex(
+            res.stdout,
+            r"Summary:\r?\n  pi      ok\r?\n  agy     ok\r?\n  codex   ok\r?\n  claude  ok",
+        )
+
+        res, calls = results["no-extensions flag"]
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(calls, ["pi update", "agy update", "codex update", "claude update"])
+        self.assertRegex(res.stdout, r"==> pi update\r?\n")
+
+        res, calls = results["continue on failure default"]
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(calls, ["pi update --all", "agy update", "codex update", "claude update"])
+        self.assertRegex(
+            res.stdout,
+            r"Summary:\r?\n  pi      ok\r?\n  agy     failed \(exit 2\)\r?\n  codex   ok\r?\n  claude  ok",
+        )
+
+        res, calls = results["fail-fast"]
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(calls, ["pi update --all", "agy update"])
+        self.assertRegex(
+            res.stdout,
+            r"Summary:\r?\n  pi      ok\r?\n  agy     failed \(exit 2\)\r?\n  codex   not run\r?\n  claude  not run",
+        )
+
+        res, calls = results["missing CLI skipped in default mode"]
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(calls, ["pi update --all", "agy update", "claude update"])
+        self.assertIn("agentupdate: codex not found on PATH (skipping)", res.stderr)
+        self.assertIn("  codex   skipped (not found)", res.stdout)
+
+        res, calls = results["explicit subset deduplicated"]
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(calls, ["pi update --all", "claude update"])
+        self.assertRegex(res.stdout, r"Summary:\r?\n  pi      ok\r?\n  claude  ok")
+
+        res, calls = results["explicit missing CLI fails"]
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("agentupdate: codex not found on PATH", res.stderr)
+        self.assertEqual(calls, ["pi update --all"])
+        self.assertRegex(res.stdout, r"Summary:\r?\n  codex   missing \(not found\)\r?\n  pi      ok")
+
+        res, calls = results["explicit missing CLI fail-fast"]
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(calls, [])
+        self.assertRegex(res.stdout, r"Summary:\r?\n  codex   missing \(not found\)\r?\n  pi      not run")
+
+        res, calls = results["unknown option rejected"]
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("unknown option: --nope", res.stderr)
+        self.assertEqual(calls, [])
+
+        res, calls = results["unknown agent rejected"]
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("unknown agent: unknown", res.stderr)
+        self.assertEqual(calls, [])
+
+    def test_chezmoiignore_gates_launchers_and_deploys_shared_core(self) -> None:
+        linux = render_chezmoiignore("linux")
+        windows = render_chezmoiignore("windows")
+        targets = {
+            ".local/bin/agentupdate",
+            ".local/bin/agentupdate.ps1",
+            ".local/lib",
+            ".local/lib/_win_exec.py",
+            ".local/lib/agentupdate.py",
+            ".local/lib/credential-agent.sh",
+            ".local/lib/credential-login.sh",
+        }
+        self.assertEqual([line for line in linux if line in targets], [".local/bin/agentupdate.ps1"])
+        self.assertEqual(
+            [line for line in windows if line in targets],
+            [
+                ".local/lib/credential-agent.sh",
+                ".local/lib/credential-login.sh",
+                ".local/bin/agentupdate",
+            ],
+        )
+
+    def test_bash_launcher_and_python_cores_use_lf(self) -> None:
+        raw_bash = BASH_SCRIPT.read_bytes().decode("utf-8")
+        self.assertTrue(raw_bash.startswith("#!/usr/bin/env bash\n"))
+        self.assertNotIn("\r", raw_bash, "executable_agentupdate must not contain CR bytes")
+        self.assertNotIn("\r", PYTHON_CORE.read_bytes().decode("utf-8"), "agentupdate.py must not contain CR bytes")
+        self.assertNotIn("\r", WIN_EXEC_LIB.read_bytes().decode("utf-8"), "_win_exec.py must not contain CR bytes")
+
+    @unittest.skipUnless(IS_LINUX, "Bash launcher contract runs on Linux")
+    def test_bash_launcher_satisfies_cli_contract(self) -> None:
+        self._assert_matches_matrix(self._create_bash_fixture, self._run_bash)
+
+    @unittest.skipUnless(IS_WINDOWS, "PowerShell 7 launcher contract runs on Windows")
+    def test_powershell_launcher_parses_and_satisfies_cli_contract(self) -> None:
+        ps_check = run_pwsh(["-Command", "$PSVersionTable.PSVersion.Major"])
+        if ps_check.returncode != 0:
+            self.skipTest("pwsh.exe unavailable")
+        parse_result = run_pwsh(
+            [
+                "-Command",
+                f"$tokens = $null; $errors = $null\n"
+                f"$null = [System.Management.Automation.Language.Parser]::ParseFile({ps_single_quote(str(PS_SCRIPT))}, [ref]$tokens, [ref]$errors)\n"
+                f'if ($errors.Count -gt 0) {{ throw "Parse error: $($errors[0].Message)" }}\n'
+                f"Write-Output 'PARSE_OK'",
+            ]
+        )
+        self.assertEqual(parse_result.returncode, 0, parse_result.stderr)
+        self.assertEqual(parse_result.stdout.strip(), "PARSE_OK")
+        self._assert_matches_matrix(self._create_pwsh_fixture, self._run_pwsh_launcher)
+
+        tmpdir, bin_dir, log_file = self._create_pwsh_fixture()
+        try:
+            result = self._run_pwsh_launcher(Path(tmpdir.name), bin_dir, log_file, ["-NoExtensions", "pi"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self._read_calls(log_file), ["pi update"])
+        finally:
+            tmpdir.cleanup()
 
 
 if __name__ == "__main__":

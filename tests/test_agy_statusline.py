@@ -3,25 +3,40 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import importlib.util
+import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "home" / "dot_local" / "lib" / "agy_statusline.py"
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
+from _helpers import ChezmoiFixture, REPO_ROOT, load_lib, resolve_uv  # noqa: E402
 
-def load_module():
-    spec = importlib.util.spec_from_file_location("agy_statusline", MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.dont_write_bytecode = True
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-sl = load_module()
+sl = load_lib("agy_statusline")
+SCRIPT_PATH = REPO_ROOT / "home" / "dot_local" / "lib" / "agy_statusline.py"
+RELATIVE_SETTINGS = Path(".gemini/antigravity-cli/settings.json")
+RELATIVE_SCRIPT = Path(".local/lib/agy_statusline.py")
+EXPECTED_COMMANDS = {
+    "linux": '"$HOME/.local/bin/uv" run --no-project --offline -- python "$HOME/.local/lib/agy_statusline.py"',
+    "windows": r"%USERPROFILE%\.local\bin\uv.exe run --no-project --offline -- python %USERPROFILE%\.local\lib\agy_statusline.py",
+}
+EXPECTED_DEFAULTS = {
+    "agentViewOnStart": True,
+    "allowNonWorkspaceAccess": True,
+    "artifactReviewPolicy": "agent-decides",
+    "model": "Orchestrator (Neon)",
+    "orchestrator": {
+        "planner": "Gemini Neon (High)",
+        "executor": "Gemini Helium (XHigh)",
+    },
+    "sharedServer": "auto-start",
+    "toolPermission": "always-proceed",
+    "verbosity": "low",
+}
 
 
 class FormatStatusLineTests(unittest.TestCase):
@@ -150,6 +165,205 @@ class FormatStatusLineTests(unittest.TestCase):
             color=False,
         )
         self.assertEqual(line, "unknown | ctx -- | 5h -- | 7d -- | idle")
+
+
+class AgyStatusLineConfigAndCliTests(unittest.TestCase):
+    def _write_settings(self, fixture: ChezmoiFixture, contents: str) -> Path:
+        target = fixture.home / RELATIVE_SETTINGS
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(contents)
+        return target
+
+    def _read_raw(self, target: Path) -> str:
+        with target.open("r", encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def test_windows_statusline_command_avoids_embedded_double_quotes(self) -> None:
+        self.assertNotIn('"', EXPECTED_COMMANDS["windows"])
+
+    def test_agy_statusline_uses_lf_line_endings(self) -> None:
+        self.assertNotIn("\r", SCRIPT_PATH.read_bytes().decode("utf-8"))
+
+    def test_chezmoi_creates_merges_preserves_and_deploys_per_os(self) -> None:
+        for os_name in ("linux", "windows"):
+            with self.subTest(os=os_name):
+                # Fresh home + idempotence
+                with ChezmoiFixture(os_name, prefix="agy-statusline-") as fixture:
+                    settings = fixture.home / RELATIVE_SETTINGS
+                    fixture.chezmoi(["apply", "--parent-dirs", settings])
+                    self.assertEqual(
+                        json.loads(self._read_raw(settings)),
+                        {
+                            **EXPECTED_DEFAULTS,
+                            "statusLine": {
+                                "type": "command",
+                                "command": EXPECTED_COMMANDS[os_name],
+                                "enabled": True,
+                            },
+                        },
+                    )
+                    rendered = self._read_raw(settings)
+                    self.assertTrue(rendered.endswith("\n"))
+                    self.assertFalse(rendered.endswith("\n\n"))
+                    fixture.chezmoi(["apply", "--parent-dirs", settings])
+                    self.assertEqual(self._read_raw(settings), rendered)
+
+                # Merge preserving unrelated keys and options
+                with ChezmoiFixture(os_name, prefix="agy-statusline-") as fixture:
+                    settings = self._write_settings(
+                        fixture,
+                        json.dumps(
+                            {
+                                "theme": "dark",
+                                "mcpServers": {"local": {"command": "echo"}},
+                                "permissions": {"allow": ["read"]},
+                                "trustedWorkspaces": ["/tmp/example"],
+                                "voice": {"voice": "Tari", "playbackSpeed": 1.5},
+                                "agentViewOnStart": False,
+                                "allowNonWorkspaceAccess": False,
+                                "artifactReviewPolicy": "asks-for-review",
+                                "model": "Gemini Carbon (High)",
+                                "orchestrator": {
+                                    "planner": "Gemini Carbon (High)",
+                                    "executor": "Gemini Hydrogen (High)",
+                                    "customNote": "keep",
+                                },
+                                "sharedServer": "off",
+                                "toolPermission": "request-review",
+                                "verbosity": "high",
+                                "statusLine": {
+                                    "type": "command",
+                                    "command": "node old.mjs",
+                                    "enabled": False,
+                                    "padding": 1,
+                                    "stack_with_default": True,
+                                },
+                            },
+                            indent=2,
+                        ),
+                    )
+                    fixture.chezmoi(["apply", "--parent-dirs", settings])
+                    self.assertEqual(
+                        json.loads(self._read_raw(settings)),
+                        {
+                            "theme": "dark",
+                            "mcpServers": {"local": {"command": "echo"}},
+                            "permissions": {"allow": ["read"]},
+                            "trustedWorkspaces": ["/tmp/example"],
+                            "voice": {"voice": "Tari", "playbackSpeed": 1.5},
+                            **EXPECTED_DEFAULTS,
+                            "orchestrator": {
+                                "planner": EXPECTED_DEFAULTS["orchestrator"]["planner"],
+                                "executor": EXPECTED_DEFAULTS["orchestrator"]["executor"],
+                                "customNote": "keep",
+                            },
+                            "statusLine": {
+                                "type": "command",
+                                "command": EXPECTED_COMMANDS[os_name],
+                                "enabled": True,
+                                "padding": 1,
+                                "stack_with_default": True,
+                            },
+                        },
+                    )
+
+                # Compliant CRLF file stays byte-for-byte unchanged
+                with ChezmoiFixture(os_name, prefix="agy-statusline-") as fixture:
+                    original = (
+                        json.dumps(
+                            {
+                                "theme": "solarized",
+                                **EXPECTED_DEFAULTS,
+                                "statusLine": {
+                                    "enabled": True,
+                                    "command": EXPECTED_COMMANDS[os_name],
+                                    "type": "command",
+                                    "padding": 2,
+                                },
+                            }
+                        ).replace("\n", "\r\n")
+                        + "\r\n"
+                    )
+                    settings = self._write_settings(fixture, original)
+                    fixture.chezmoi(["apply", "--parent-dirs", settings])
+                    self.assertEqual(self._read_raw(settings), original)
+
+                # Deploys Python script
+                with ChezmoiFixture(os_name, prefix="agy-statusline-") as fixture:
+                    script_target = fixture.home / RELATIVE_SCRIPT
+                    fixture.chezmoi(["apply", "--parent-dirs", script_target])
+                    self.assertTrue(script_target.exists())
+
+    def test_chezmoi_fails_loudly_and_preserves_malformed_or_non_object_settings(self) -> None:
+        with ChezmoiFixture("linux", prefix="agy-statusline-") as fixture:
+            malformed = '{"statusLine": {'
+            settings = self._write_settings(fixture, malformed)
+            bad = fixture.chezmoi(["apply", "--parent-dirs", settings], check=False)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertEqual(self._read_raw(settings), malformed)
+
+            array_json = '["not-an-object"]\n'
+            self._write_settings(fixture, array_json)
+            non_object = fixture.chezmoi(["apply", "--parent-dirs", settings], check=False)
+            self.assertNotEqual(non_object.returncode, 0)
+            self.assertIn("expected a JSON object", non_object.stderr)
+            self.assertEqual(self._read_raw(settings), array_json)
+
+    def test_chezmoi_replaces_wrong_typed_managed_defaults_even_when_statusline_compliant(self) -> None:
+        with ChezmoiFixture("linux", prefix="agy-statusline-") as fixture:
+            settings = self._write_settings(
+                fixture,
+                json.dumps(
+                    {
+                        "agentViewOnStart": "true",
+                        "allowNonWorkspaceAccess": 1,
+                        "artifactReviewPolicy": True,
+                        "model": {},
+                        "orchestrator": {
+                            "planner": ["bad"],
+                            "executor": 42,
+                        },
+                        "sharedServer": [],
+                        "toolPermission": 0,
+                        "verbosity": ["low"],
+                        "statusLine": {
+                            "type": "command",
+                            "command": EXPECTED_COMMANDS["linux"],
+                            "enabled": True,
+                        },
+                    },
+                    indent=2,
+                ),
+            )
+            fixture.chezmoi(["apply", "--parent-dirs", settings])
+            self.assertEqual(
+                json.loads(self._read_raw(settings)),
+                {
+                    **EXPECTED_DEFAULTS,
+                    "statusLine": {
+                        "type": "command",
+                        "command": EXPECTED_COMMANDS["linux"],
+                        "enabled": True,
+                    },
+                },
+            )
+
+    def test_cli_respects_no_color_and_exits_zero_on_empty_or_malformed_stdin(self) -> None:
+        uv_bin = resolve_uv()
+        for raw_input in ("", "{}", "{not-json"):
+            with self.subTest(input=raw_input):
+                res = subprocess.run(
+                    [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                    input=raw_input,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={**os.environ, "NO_COLOR": "1"},
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.strip(), "unknown | ctx -- | 5h -- | 7d -- | idle")
 
 
 if __name__ == "__main__":

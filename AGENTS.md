@@ -6,11 +6,10 @@ Run the relevant checks from the repository root.
 
 | Scope | Command |
 |---|---|
-| Global instructions and agent entrypoints | `node --test tests/agent-instructions.test.mjs` |
-| Python unit tests | `uv run -m unittest discover -s tests -p 'test_*.py'` |
+| Global instructions and agent entrypoints | `uv run -m unittest tests/test_agent_instructions.py` |
+| Python unit, template, and CLI tests | `uv run -m unittest discover -s tests -p 'test_*.py'` |
 | Instruction invariant runner tests | `uv run -m unittest tests/test_check_agent_instructions_jev.py` |
 | Instruction invariants (live Jev, needs `TYPESAFE_API_KEY`) | `uv run tests/check-agent-instructions-jev.py` |
-| Template and JS config checks | `node --test tests/*.test.mjs` |
 | WSL credential login | `bash tests/credential-agent/run.sh` (from WSL) |
 | PowerShell `ak` profile | `pwsh.exe -NoProfile -File tests/powershell-ak/test-ak-profile.ps1` (from Windows) |
 | Windows Terminal settings | `pwsh.exe -NoProfile -File tests/windows-terminal/test-configure-windows-terminal.ps1` (from Windows) |

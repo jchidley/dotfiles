@@ -4,7 +4,7 @@ See [../AGENTS.md](../AGENTS.md) for the canonical check commands from the repos
 
 ## Layout and speed tiers
 
-- **Fast, offline unit & template checks (`tests/*.test.mjs`, `tests/test_*.py`):** Deterministic Node (`node --test`) and Python (`uv run -m unittest`) suites covering chezmoi deployment, templates, config rendering, shared Python cores, and the Jev invariant runner. Safe to run in tight loops.
+- **Fast, offline unit & template checks (`tests/test_*.py`):** Deterministic Python (`uv run -m unittest`) suites covering chezmoi deployment, templates, config rendering, shared Python cores, CLI wrappers, and the Jev invariant runner. Safe to run in tight loops.
 - **Windows PowerShell 7 harnesses (`tests/powershell-ak/`, `tests/windows-terminal/`):** Run natively from Windows with `pwsh.exe -NoProfile -File`.
 - **WSL environment harnesses (`tests/credential-agent/`, `tests/winapp/`):** Bash suites run from WSL for Linux/WSL integrations.
 - **Live semantic check:** TypeSafe Jev assesses the meaning of the instructions, not agent compliance. This is separate from the offline tests.

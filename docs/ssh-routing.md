@@ -61,7 +61,7 @@ Skip `herdr machine add` when a matching profile is already saved: `machine add`
 ## Verification
 
 ```bash
-node --test tests/ssh-routing.test.mjs
+uv run -m unittest tests/test_ssh_routing.py
 bash scripts/bootstrap/test-bootstrap.sh
 ssh -G wykh32j | grep -E '^(hostname|hostkeyalias|user|stricthostkeychecking|connecttimeout|ipqos) '
 ssh -o BatchMode=yes wykh32j hostname

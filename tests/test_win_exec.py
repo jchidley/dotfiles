@@ -2,27 +2,19 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "home" / "dot_local" / "lib" / "_win_exec.py"
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
+from _helpers import load_lib  # noqa: E402
 
-def load_module():
-    spec = importlib.util.spec_from_file_location("_win_exec", MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.dont_write_bytecode = True
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-win_exec = load_module()
+win_exec = load_lib("_win_exec")
 
 
 class ResolveWindowsCommandTests(unittest.TestCase):

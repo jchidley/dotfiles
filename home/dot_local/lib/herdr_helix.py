@@ -169,7 +169,14 @@ def _herdr(*args: str) -> str:
 
 
 def _herdr_json(*args: str) -> dict[str, Any]:
-    return json.loads(_herdr(*args))
+    raw = _herdr(*args)
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise CliError(f"herdr-helix: invalid JSON from herdr {' '.join(args)}: {exc}", code=1) from exc
+    if not isinstance(parsed, dict):
+        raise CliError(f"herdr-helix: invalid JSON from herdr {' '.join(args)}: expected object", code=1)
+    return parsed
 
 
 def _run_helix_command(pane_id: str, command: str) -> None:

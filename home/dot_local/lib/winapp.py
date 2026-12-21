@@ -185,8 +185,11 @@ def _to_windows(linux_path: str) -> str:
         ["wslpath", "-w", "--", linux_path],
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
     )
+    if completed.returncode != 0:
+        detail = completed.stderr.strip() or f"exit {completed.returncode}"
+        raise RuntimeError(f"wslpath failed for {linux_path}: {detail}")
     return completed.stdout.rstrip("\n")
 
 
@@ -255,7 +258,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not _is_executable_exe(exe_linux):
             return _fail(f"Windows .exe not found or not executable: {raw_exe}")
         assert exe_linux is not None
-        new_exe = _to_windows(exe_linux)
+        try:
+            new_exe = _to_windows(exe_linux)
+        except RuntimeError as exc:
+            return _fail(str(exc))
         if any(ch in new_exe for ch in ("\t", "\n", "\r")):
             return _fail("Executable path cannot contain tabs or line breaks")
 
@@ -311,7 +317,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         linux_path = _to_linux(target_arg)
         if not (linux_path and (os.path.isfile(linux_path) or os.path.isdir(linux_path))):
             return _fail(f"Path not found: {target_arg}")
-        target = _to_windows(linux_path)
+        try:
+            target = _to_windows(linux_path)
+        except RuntimeError as exc:
+            return _fail(str(exc))
 
     if parsed.mode == "detach":
         if '"' in target:
@@ -319,7 +328,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         env = os.environ.copy()
         wslenv = env.get("WSLENV", "")
         env["WSLENV"] = f"{wslenv}:WINAPP_EXE:WINAPP_TARGET" if wslenv else "WINAPP_EXE:WINAPP_TARGET"
-        env["WINAPP_EXE"] = _to_windows(exe_linux)
+        try:
+            env["WINAPP_EXE"] = _to_windows(exe_linux)
+        except RuntimeError as exc:
+            return _fail(str(exc))
         env["WINAPP_TARGET"] = target
         ps_exec = os.path.join(home, "git", "agent-skills", "skills", "windows-env", "ps-exec")
         completed = subprocess.run(

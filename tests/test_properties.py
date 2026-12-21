@@ -2,28 +2,22 @@
 
 from __future__ import annotations
 
-import importlib.util
+import json
+import os
 from pathlib import Path
 import random
 import string
 import sys
+import tempfile
 import unittest
 
-LIB_DIR = Path(__file__).resolve().parents[1] / "home" / "dot_local" / "lib"
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
+from _helpers import REPO_ROOT, load_lib, load_script  # noqa: E402
 
-def load_lib(name: str):
-    sys.dont_write_bytecode = True
-    lib_str = str(LIB_DIR)
-    if lib_str not in sys.path:
-        sys.path.insert(0, lib_str)
-    spec = importlib.util.spec_from_file_location(name, LIB_DIR / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
+BATS_RETRO_DIR = REPO_ROOT / "scripts" / "bats-retro"
 
 agentupdate = load_lib("agentupdate")
 agy_statusline = load_lib("agy_statusline")
@@ -31,6 +25,10 @@ clip1 = load_lib("clip1")
 herdr_helix = load_lib("herdr_helix")
 pimin = load_lib("pimin")
 winapp = load_lib("winapp")
+win_exec = load_lib("_win_exec")
+classify_mod = load_script("scripts/bats-retro/classify.py", "classify", extra_sys_path=BATS_RETRO_DIR)
+run_packet_mod = load_script("scripts/bats-retro/run_packet.py", "run_packet", extra_sys_path=BATS_RETRO_DIR)
+jev_mod = load_script("tests/check-agent-instructions-jev.py", "check_agent_instructions_jev")
 
 ITERATIONS = 200
 
@@ -219,6 +217,155 @@ class HerdrHelixPropertyTests(unittest.TestCase):
         for bad_ext in ("", "-md", "_md", "../md", "a/b", "a b", "md.txt"):
             with self.assertRaises(herdr_helix.CliError, msg=bad_ext):
                 herdr_helix.parse_args(["-", bad_ext])
+
+
+class WinExecPropertyTests(unittest.TestCase):
+    def test_extension_priority_and_directory_precedence_invariants(self) -> None:
+        rng = random.Random(20261227)
+        exts = win_exec.WINDOWS_EXTENSIONS
+        with tempfile.TemporaryDirectory(prefix="win-exec-prop-") as tmp:
+            base = Path(tmp)
+            for iteration in range(ITERATIONS):
+                case_dir = base / f"case-{iteration}"
+                dir_count = rng.randint(1, 3)
+                dirs = [case_dir / f"d{d}" for d in range(dir_count)]
+                for d in dirs:
+                    d.mkdir(parents=True)
+
+                expected: list[str] | None = None
+                for d in dirs:
+                    present = {ext for ext in exts if rng.random() < 0.45}
+                    for ext in present:
+                        candidate = d / f"tool{ext}"
+                        candidate.write_text("", encoding="utf-8")
+                    if expected is None:
+                        for ext in exts:
+                            if ext in present:
+                                winner = str(d / f"tool{ext}")
+                                expected = (
+                                    ["pwsh-prop", "-NoLogo", "-NoProfile", "-File", winner]
+                                    if ext == ".ps1"
+                                    else [winner]
+                                )
+                                break
+
+                search_path = os.pathsep.join(str(d) for d in dirs)
+                actual = win_exec.resolve_windows_command("tool", path=search_path, pwsh="pwsh-prop")
+                self.assertEqual(actual, expected)
+
+
+class BatsRetroPropertyTests(unittest.TestCase):
+    def test_prepare_privacy_invariant(self) -> None:
+        rng = random.Random(20261228)
+        for iteration in range(ITERATIONS):
+            count = rng.randint(1, 4)
+            sentinels: list[tuple[str, str]] = []
+            cases: list[dict[str, object]] = []
+            for j in range(count):
+                case_id = f"SECRET-ID-{iteration}-{j}-{_rand_text(rng, string.ascii_letters, 8)}"
+                source = f"SECRET-SRC-{iteration}-{j}-{_rand_text(rng, string.ascii_letters, 8)}"
+                obs = [f"obs-{_rand_text(rng, string.ascii_letters + ' ', 12)}x" for _ in range(rng.randint(1, 3))]
+                sentinels.append((case_id, source))
+                cases.append({"id": case_id, "source": source, "observations": obs})
+
+            prepared = classify_mod.prepare(cases)
+            self.assertEqual(len(prepared), count)
+            for (case_id, source), item in zip(sentinels, prepared):
+                body = item["request"]
+                self.assertEqual(set(body.keys()), {"model", "state", "questions"})
+                serialized = json.dumps(body)
+                self.assertNotIn(case_id, serialized)
+                self.assertNotIn(source, serialized)
+
+    def test_parse_classification_threshold_and_validation_invariants(self) -> None:
+        rng = random.Random(20261229)
+        item = classify_mod.prepare(
+            [{"id": "p", "source": "s", "observations": ["observed"]}]
+        )[0]
+        labels = list(classify_mod.QUESTIONS.keys())
+        for _ in range(ITERATIONS):
+            probs = {label: rng.random() for label in labels}
+            answers = {label: {"type": "noul", "noul": probs[label]} for label in labels}
+            parsed = classify_mod.parse_classification(item, {"model": "jev-test", "answers": answers})
+            for label, prob in probs.items():
+                expected = "supported" if prob > 0.7 else "not_supported" if prob < 0.3 else "uncertain"
+                self.assertEqual(parsed["assessments"][label]["evidence"], expected)
+                self.assertEqual(parsed["assessments"][label]["probability"], prob)
+
+        for bad in (-0.01, 1.01, float("nan"), float("inf"), float("-inf"), True, False, "0.5"):
+            answers = {label: {"type": "noul", "noul": 0.5} for label in labels}
+            answers[labels[0]] = {"type": "noul", "noul": bad}
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                classify_mod.parse_classification(item, {"model": "jev-test", "answers": answers})
+
+    def test_budget_tracker_cap_invariant(self) -> None:
+        rng = random.Random(20261230)
+        for _ in range(ITERATIONS):
+            max_tokens = rng.randint(0, 500)
+            tracker = run_packet_mod.BudgetTracker(max_tokens)
+            active: list[int] = []
+            for _step in range(30):
+                op = rng.choice(("reserve", "commit", "release", "retain"))
+                prev_used, prev_reserved = tracker.used, tracker.reserved
+                if op == "reserve":
+                    tokens = rng.randint(0, max_tokens + 20)
+                    if prev_used + prev_reserved + tokens <= max_tokens:
+                        tracker.reserve(tokens)
+                        active.append(tokens)
+                    else:
+                        with self.assertRaises(ValueError):
+                            tracker.reserve(tokens)
+                        self.assertEqual((tracker.used, tracker.reserved), (prev_used, prev_reserved))
+                elif op == "commit" and active:
+                    idx = rng.randrange(len(active))
+                    reservation = active[idx]
+                    actual = rng.randint(0, reservation + 50)
+                    if prev_used + actual + (prev_reserved - reservation) <= max_tokens:
+                        tracker.commit(reservation, actual)
+                        active.pop(idx)
+                    else:
+                        with self.assertRaises(ValueError):
+                            tracker.commit(reservation, actual)
+                        self.assertEqual((tracker.used, tracker.reserved), (prev_used, prev_reserved))
+                elif op == "release" and active:
+                    reservation = active.pop(rng.randrange(len(active)))
+                    tracker.release(reservation)
+                elif op == "retain" and active:
+                    # Non-429 failure keeps reservation permanently accounted for.
+                    active.pop(rng.randrange(len(active)))
+
+                self.assertGreaterEqual(tracker.used, 0)
+                self.assertGreaterEqual(tracker.reserved, 0)
+                self.assertLessEqual(tracker.used + tracker.reserved, max_tokens)
+
+
+class JevEvaluatorPropertyTests(unittest.TestCase):
+    def test_evaluate_answers_threshold_and_validation_invariants(self) -> None:
+        rng = random.Random(20261231)
+        inv = jev_mod.InvariantSpec("inv_a", "Is it true?", "yes", "no")
+        target = jev_mod.TargetSpec("home/AGENTS.md", (inv,))
+        for _ in range(ITERATIONS):
+            fail_t = rng.uniform(0.01, 0.49)
+            pass_t = rng.uniform(0.51, 0.99)
+            prob = rng.choice([0.0, fail_t, pass_t, 1.0, rng.random()])
+            results = jev_mod.evaluate_answers(
+                target,
+                {"answers": {"inv_a": {"type": "noul", "noul": prob}}},
+                pass_threshold=pass_t,
+                fail_threshold=fail_t,
+            )
+            self.assertEqual(len(results), 1)
+            expected = "PASS" if prob >= pass_t else "FAIL" if prob <= fail_t else "AMBIGUOUS"
+            self.assertEqual(results[0].verdict, expected)
+
+        for bad in (True, False, -0.1, 1.1):
+            with self.assertRaises((TypeError, ValueError), msg=repr(bad)):
+                jev_mod.evaluate_answers(
+                    target,
+                    {"answers": {"inv_a": {"type": "noul", "noul": bad}}},
+                    pass_threshold=0.7,
+                    fail_threshold=0.3,
+                )
 
 
 if __name__ == "__main__":

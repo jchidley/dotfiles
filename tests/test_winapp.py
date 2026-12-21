@@ -2,25 +2,21 @@
 
 from __future__ import annotations
 
-import importlib.util
+import io
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "home" / "dot_local" / "lib" / "winapp.py"
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 
+from _helpers import load_lib  # noqa: E402
 
-def load_module():
-    spec = importlib.util.spec_from_file_location("winapp", MODULE_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.dont_write_bytecode = True
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-winapp = load_module()
+winapp = load_lib("winapp")
 
 
 class ParseArgsTests(unittest.TestCase):
@@ -78,6 +74,41 @@ class TargetSelectionTests(unittest.TestCase):
         self.assertEqual(winapp.select_launch_target(["./name"], path_exists=lambda _: False), ("explorer.exe", "./name"))
         self.assertEqual(winapp.select_launch_target(["", r"C:\dir"], path_exists=lambda _: False), ("explorer.exe", r"C:\dir"))
         self.assertEqual(winapp.select_launch_target(["notepad", "file.txt"], path_exists=lambda _: False), ("notepad", "file.txt"))
+
+
+class WslPathErrorTests(unittest.TestCase):
+    def test_to_windows_raises_runtime_error_with_detail(self) -> None:
+        failed = subprocess.CompletedProcess(
+            args=["wslpath", "-w", "--", "/bad"],
+            returncode=1,
+            stdout="",
+            stderr="wslpath: /bad: Permission denied\n",
+        )
+        with mock.patch.object(winapp.subprocess, "run", return_value=failed):
+            with self.assertRaisesRegex(RuntimeError, r"wslpath failed for /bad: wslpath: /bad: Permission denied"):
+                winapp._to_windows("/bad")
+
+    def test_main_reports_wslpath_failure_cleanly_on_add(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="winapp-err-") as tmp:
+            fake_exe = Path(tmp) / "sample.exe"
+            fake_exe.write_text("#!/bin/sh\n", encoding="utf-8")
+            fake_exe.chmod(0o755)
+            failed = subprocess.CompletedProcess(
+                args=["wslpath", "-w", "--", str(fake_exe)],
+                returncode=1,
+                stdout="",
+                stderr="conversion error",
+            )
+            stderr = io.StringIO()
+            with (
+                mock.patch.dict(winapp.os.environ, {"HOME": tmp}),
+                mock.patch.object(winapp.subprocess, "run", return_value=failed),
+                mock.patch.object(sys, "stderr", stderr),
+            ):
+                rc = winapp.main(["--add", "sample", str(fake_exe)])
+            self.assertEqual(rc, 1)
+            self.assertIn("wslpath failed for", stderr.getvalue())
+            self.assertIn("conversion error", stderr.getvalue())
 
 
 if __name__ == "__main__":

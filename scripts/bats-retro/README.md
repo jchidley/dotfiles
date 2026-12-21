@@ -20,8 +20,8 @@ A keyword hit or a shell candidate is not an execution. A wrapper can mention Ba
 ```bash
 uv run --no-project scripts/bats-retro/project.py INVENTORY.json \
   --narrative scripts/bats-retro/cases.json > PACKET.json
-node scripts/bats-retro/run-packet.mjs PACKET.json
-node scripts/bats-retro/run-packet.mjs PACKET.json --live 0.05 > RESULTS.json
+uv run --no-project scripts/bats-retro/run_packet.py PACKET.json
+uv run --no-project scripts/bats-retro/run_packet.py PACKET.json --live 0.05 > RESULTS.json
 ```
 
 The projector maps command/result details to fixed, allowlisted sentences. Equal evidence profiles share a Jev request and retain their local provenance in the packet. Narrative observations are reviewed separately and sent verbatim. The batch preflight estimates input cost at the published standard rate; pass your approved cap for a live run. Do not pass raw Pi logs as observations. Treat profile labels as judgments about the supplied evidence, not proof of execution or independent events. Investigate material contradictions against the raw evidence.
@@ -29,13 +29,13 @@ The projector maps command/result details to fixed, allowlisted sentences. Equal
 Preview the exact TypeSafe JSON request bodies (one per case, in file order):
 
 ```bash
-node scripts/bats-retro/classify.mjs scripts/bats-retro/cases.json
+uv run --no-project scripts/bats-retro/classify.py scripts/bats-retro/cases.json
 ```
 
 Classify with the existing `TYPESAFE_API_KEY`:
 
 ```bash
-node scripts/bats-retro/classify.mjs scripts/bats-retro/cases.json --live
+uv run --no-project scripts/bats-retro/classify.py scripts/bats-retro/cases.json --live
 ```
 
 The live command sends only the observation summaries and questions as JSON to TypeSafe. Case IDs, source references, and raw session files stay local. The bearer key goes only in the authentication header. Output is JSON Lines, one record per case, with source, model and probabilities. If any request fails, the command exits without printing a partial classification batch.
@@ -45,7 +45,7 @@ Labels are independent: for example, a fork failure can be both a host resource 
 Offline tests:
 
 ```bash
-node --test tests/bats-retro.test.mjs
+uv run -m unittest tests/test_bats_retro.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project scripts/bats-retro/test_inventory.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project scripts/bats-retro/test_project.py
 ```
