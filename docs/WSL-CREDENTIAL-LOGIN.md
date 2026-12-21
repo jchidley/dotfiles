@@ -15,6 +15,20 @@ Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, 
 
 Choose isolation at launch. A local-only agent can edit, diff and commit without GitHub credentials. Do not start an isolated agent with the whole trusted direnv environment or expose Windows drives/interop, AK/GPG/SSH agent sockets, or the trusted home directory. Give a run that needs GitHub only the repository access and lifetime its work requires; a trusted host process can push its reviewed commits instead. A token already passed to a process remains usable until GitHub expires or revokes it, even after the local unlock window closes.
 
+## Recover a stale Linux AK checkout
+
+Bootstrap clones AK separately and skips existing checkouts. If Git reports a
+missing `ak-git-credential`, update the public AK repository without invoking
+the missing helper, then rerun chezmoi to restore the link:
+
+```bash
+git -C ~/git/ak -c credential.helper= pull --ff-only https://github.com/jchidley/ak.git main &&
+  chezmoi apply
+```
+
+The helper override lasts for that command only. A full Linux `chezmoi apply`
+checks the executable and creates a missing link before installing Git config.
+
 ## Ownership
 
 - `home/dot_bashrc.tmpl` supplies the standard Bash entrypoint and loads `~/.bashrc_custom`; it no longer embeds a duplicate custom configuration.

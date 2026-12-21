@@ -73,6 +73,26 @@ for output in "$first" "$second"; do
 done
 [[ ! -e "$tmp/home/tools" ]]
 
+helper="$tmp/home/git/ak/bin/ak-git-credential"
+chmod 0644 "$helper"
+for state in nonexecutable missing; do
+  if [[ $state == missing ]]; then rm "$helper"; fi
+  if run_clean_home >"$tmp/stale.log" 2>&1; then
+    echo "Bootstrap accepted $state AK Git helper" >&2; exit 1
+  fi
+  grep -Fq "Missing executable $helper" "$tmp/stale.log"
+done
+
+cp "$tmp/home/git/ak/bin/ak" "$helper"
+
+# A stale machine must report all problems, not stop at the first missing tool.
+if HOME="$tmp/home" bash "$root/check-linux.sh" >"$tmp/health.log" 2>&1; then
+  echo "Incomplete machine passed health check" >&2; exit 1
+fi
+grep -Fq "incorrect link: $tmp/home/.local/bin/ak-git-credential" "$tmp/health.log"
+grep -Fq "Missing executable: $tmp/home/.local/bin/chezmoi" "$tmp/health.log"
+grep -Fq "Missing repository: jchidley/agent-skills" "$tmp/health.log"
+
 # Exercise the actual top-level set -e caller, not setup_ak in a conditional
 # (which would suppress errexit inside the function). Both skips must finish.
 BOOTSTRAP_SETUP_AK=0 run_clean_home >"$tmp/ak-disabled.log" 2>&1

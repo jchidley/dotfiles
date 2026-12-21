@@ -39,6 +39,14 @@ prn
 .local/bin/c1
 .local/bin/agentupdate
 .local/bin/gh
+.local/bin/ak
+.local/bin/ak-ssh-askpass
+.local/bin/ak-git-credential
+.config/direnv/lib/ak.sh
+git/dotfiles
+{{ end }}
+{{ if or (ne .chezmoi.os "linux") (not (stat "/usr/bin/fdfind")) }}
+.local/bin/fd
 {{ end }}
 
 # Source-only icon assets (not rendered home state)

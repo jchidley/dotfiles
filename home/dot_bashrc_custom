@@ -52,8 +52,6 @@ if [[ $OSTYPE == linux* && -r "$HOME/.local/lib/credential-agent.sh" &&
   fi
 fi
 
-[ -t 1 ] && command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
-
 if [[ ! -e ${HISTFILE:-$HOME/.bash_history} ]]; then
   install -m 0600 /dev/null "${HISTFILE:-$HOME/.bash_history}"
 fi
@@ -153,4 +151,9 @@ if declare -F _fnm_sync_node >/dev/null; then
   elif [[ ";${PROMPT_COMMAND:-};" != *";_fnm_sync_node;"* ]]; then
     PROMPT_COMMAND="_fnm_sync_node${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
   fi
+fi
+
+# Zoxide checks the first PROMPT_COMMAND entry, including for Bash arrays.
+if [ -t 1 ] && command -v zoxide >/dev/null 2>&1; then
+  eval "$(zoxide init bash)"
 fi

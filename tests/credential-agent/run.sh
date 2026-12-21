@@ -17,6 +17,46 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Exercise a real apply against a stale checkout, then the installed AK helper.
+helper=$(dirname "$(readlink -f "$ak_bin")")/ak-git-credential
+[[ -f "$helper" && -x "$helper" ]] || { echo "Missing executable $helper" >&2; exit 1; }
+(
+    export HOME="$work/apply-home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data"
+    mkdir -p "$HOME/git/ak/bin" "$HOME/.local/share/chezmoi" "$work/source"
+    ln -s "$(readlink -f "$ak_bin")" "$HOME/git/ak/bin/ak"
+    ln -s "$(readlink -f "$askpass_bin")" "$HOME/git/ak/bin/ak-ssh-askpass"
+    ln -s "$(dirname "$helper")/../integrations" "$HOME/git/ak/integrations"
+    (
+        cd "$repo/home"
+        cp --parents .chezmoiignore dot_gitconfig.tmpl run_before_10-ak-git-credential.sh.tmpl \
+            dot_local/bin/symlink_ak*.tmpl dot_local/bin/symlink_fd git/symlink_dotfiles.tmpl \
+            dot_config/direnv/lib/symlink_ak.sh.tmpl "$work/source/"
+    )
+    apply() { chezmoi --source "$work/source" --destination "$HOME" apply; }
+    echo '# original' >"$HOME/.gitconfig"
+    if apply >"$work/log" 2>&1; then echo 'Applied with missing AK helper' >&2; exit 1; fi
+    grep -Fq 'Missing executable' "$work/log"
+    grep -qx '# original' "$HOME/.gitconfig"
+    ln -s "$helper" "$HOME/git/ak/bin/ak-git-credential"
+    apply
+    [[ -L "$HOME/.local/bin/ak-git-credential" ]]
+    apply
+    for name in ak ak-ssh-askpass ak-git-credential; do
+        [[ "$HOME/.local/bin/$name" -ef "$HOME/git/ak/bin/$name" ]]
+    done
+    [[ "$HOME/.config/direnv/lib/ak.sh" -ef "$HOME/git/ak/integrations/direnv.sh" ]]
+    [[ "$HOME/git/dotfiles" -ef "$HOME/.local/share/chezmoi" ]]
+    [[ ! -x /usr/bin/fdfind || "$HOME/.local/bin/fd" -ef /usr/bin/fdfind ]]
+    for host in github.com gist.github.com; do
+        if printf 'protocol=https\nhost=%s\n\n' "$host" |
+            AK_GITHUB_DISABLED=1 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 \
+            git -C "$HOME" credential fill >/dev/null 2>"$work/log"; then
+            echo "Git ignored disabled AK for $host" >&2; exit 1
+        fi
+        grep -Fq 'AK_GITHUB_DISABLED' "$work/log"
+    done
+)
+
 export HOME=$work/home
 export XDG_RUNTIME_DIR=$work/run
 mkdir -p "$HOME/.ssh" "$XDG_RUNTIME_DIR"

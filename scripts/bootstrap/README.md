@@ -105,6 +105,15 @@ A full clean-room test imports an explicitly hash-bound Debian rootfs as a dispo
 
 Use only a new disposable install path and a distribution name beginning `Dotfiles-Bootstrap-Test-`.
 
+## Check an existing Debian machine
+
+Run `bash scripts/bootstrap/check-linux.sh` from the dotfiles checkout.
+It checks foundation repositories, AK integration files, link targets, required
+executables and tool versions against the bootstrap lock. It returns nonzero
+for drift, including newer tools. It does not fetch repositories or read vault
+credentials. A full `chezmoi apply` reconciles the AK, direnv, fd and workspace
+links. Bootstrap also creates them when home configuration is deferred.
+
 ## AK credential population is a separate migration
 
 The default interactive bootstrap creates and selects the fresh AK/GnuPG identity, but it never copies GPG private keys, encrypted AK service files, SSH keys, credentials, or history. Secret transfer is a separate operation and must never place plaintext in files, arguments, environment variables, logs, or agent output. Owner passphrase interaction remains private.
