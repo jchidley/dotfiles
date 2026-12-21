@@ -51,13 +51,14 @@ version "$fnm/aliases/default/bin/node" "$NODE_VERSION"
 version "$bin/mcfly" "$MCFLY_VERSION"
 version "$bin/herdr" "$HERDR_VERSION"
 version "$bin/uv" "$UV_VERSION"
-node_bin="$fnm/aliases/default/bin"
-export PATH="$bin:$node_bin:$PATH"
-if [[ -x $bin/pi && ! $bin/pi -ef $node_bin/pi ]]; then
-    issue "Pi uses $bin/pi instead of fnm's default Node installation"
-    version "$bin/pi" "$PI_VERSION"
+# shellcheck source=managed-pi.sh
+source "$root/managed-pi.sh"
+if actual=$(managed_pi_version); then
+    if [[ $actual != "$PI_VERSION" ]]; then
+        echo "Managed Pi $actual is newer than bootstrap $PI_VERSION (supported)"
+    fi
 else
-    version "$node_bin/pi" "$PI_VERSION"
+    failed=1
 fi
 
 if (( failed )); then exit 1; fi

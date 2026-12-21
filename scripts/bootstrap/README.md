@@ -18,6 +18,28 @@ BOOTSTRAP_OFFLINE=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 
 Updating a tool requires updating its version, URL, filename, and hash together and then passing the clean-room test. System packages come from the Debian sources configured on the target; the bootstrap does not silently rewrite those sources. They include `gh`, `git-delta`, Helix, Neovim, ripgrep, and `fd-find` because managed Git and agent workflows depend on their commands. Bootstrap verifies their Debian paths, exposes `fd` as a user-local link to Debian's `fdfind`, installs the locked standalone Herdr and `uv`/`uvx` releases, and records relevant versions.
 
+## Managed Pi
+
+New installations use the official Pi managed installer, not an npm global
+package. Bootstrap verifies the installer and release manifests against
+`bootstrap-versions.env`, supplying the pinned manifests instead of querying
+the latest release. The installer runs npm ci with that dependency lock.
+Offline installation uses the bootstrap artifacts and npm's dependency cache.
+
+`~/.local/bin/pi` links to `~/.pi/agent/bin/pi`. The launcher uses a private
+Node runtime under `${XDG_DATA_HOME:-~/.local/share}/pi-node/current`.
+Bootstrap provisions it from the locked Node archive if absent. fnm manages
+development Node separately.
+
+To install or check just Pi on an existing Debian machine:
+
+```bash
+BOOTSTRAP_MODE=pi bash scripts/bootstrap/debian-bootstrap-safe.sh
+```
+
+This also restores a missing launcher link. Use `pi update` for later releases.
+Bootstrap keeps a working newer release and records its actual version.
+
 ## Rust development
 
 Rust development is included: Debian packages `rustup`, `build-essential`, and `mold`, followed by `bash scripts/bootstrap/setup-rust.sh` as the normal user. The helper installs stable Rust with the minimal profile when absent, selects it as the default, and configures `~/.cargo/config.toml` to use `cc -fuse-ld=mold` for `x86_64-unknown-linux-gnu`. Other targets are unchanged. Existing conflicting Cargo configuration is rejected, not overwritten. Offline reruns require an installed stable toolchain; ordinary reruns do not update it. Stable is a rolling channel, not an exact version lock; projects may pin their own toolchains.
@@ -110,7 +132,9 @@ Use only a new disposable install path and a distribution name beginning `Dotfil
 Run `bash scripts/bootstrap/check-linux.sh` from the dotfiles checkout.
 It checks foundation repositories, AK integration files, link targets, required
 executables and tool versions against the bootstrap lock. It returns nonzero
-for drift, including newer tools. It does not fetch repositories or read vault
+for drift. For managed Pi it checks the link, install marker, private runtime
+and active release. A working newer stable Pi is informational; older, missing
+or broken installations fail. It does not fetch repositories or read vault
 credentials. A full `chezmoi apply` reconciles the AK, direnv, fd and workspace
 links. Bootstrap also creates them when home configuration is deferred.
 

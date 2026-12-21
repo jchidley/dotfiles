@@ -43,7 +43,7 @@ source "$VERSION_LOCK"
 [[ $(id -u) == "$(stat -c %u "$HOME")" ]] || fail "HOME is not owned by the target user: $HOME"
 case "$(uname -m)" in x86_64|amd64) ;; *) fail "the current lock supports only x86-64" ;; esac
 
-if [[ "$BOOTSTRAP_DRY_RUN" != 1 ]]; then
+if [[ "$BOOTSTRAP_DRY_RUN" != 1 && "${BOOTSTRAP_MODE,,}" != pi ]]; then
   expected_runtime="/run/user/$(id -u)"
   if [[ ! -d "$expected_runtime" ]]; then
     sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0700 "$expected_runtime"
@@ -119,6 +119,7 @@ install_fnm_and_node() {
   [[ $(node --version) == "v$NODE_VERSION" ]] || fail "Node version verification failed"
   marker fnm "$FNM_VERSION"
   marker node "$NODE_VERSION"
+  marker npm "$(npm --version)"
 }
 
 install_mcfly() {
@@ -165,22 +166,8 @@ install_uv() {
   marker uv "$UV_VERSION"
 }
 
-install_pi() {
-  local archive pi_path package='@earendil-works/pi-coding-agent'
-  archive=$(fetch_locked pi "$PI_FILE" "$PI_URL" "$PI_SHA256")
-  if [[ "$BOOTSTRAP_DRY_RUN" == 1 ]]; then echo "DRY-RUN: install Pi $PI_VERSION from $archive"; return; fi
-  case "$(command -v node 2>/dev/null || true)" in /mnt/c/*|"") fail "native fnm-managed Node.js is unavailable" ;; esac
-  pi_path=$(command -v pi 2>/dev/null || true)
-  if [[ -z "$pi_path" || "$pi_path" == /mnt/c/* ]] || [[ $("$pi_path" --version) != "$PI_VERSION" ]]; then
-    npm install -g "$archive"
-  fi
-  pi_path=$(command -v pi 2>/dev/null || true)
-  case "$pi_path" in /mnt/c/*|"") fail "native fnm-managed Pi is unavailable" ;; esac
-  [[ $("$pi_path" --version) == "$PI_VERSION" ]] || fail "Pi version verification failed"
-  npm list -g --depth=0 "$package" >/dev/null
-  marker npm "$(npm --version)"
-  marker pi "$PI_VERSION"
-}
+# shellcheck source=managed-pi.sh
+source "$SCRIPT_DIR/managed-pi.sh"
 
 setup_ak() {
   local ak="$HOME/git/ak/bin/ak" key_file="$HOME/git/ak/.gpg-key-id"
@@ -211,9 +198,10 @@ setup_ak() {
 }
 
 case "${BOOTSTRAP_MODE,,}" in
+  pi) install_pi; exit 0 ;;
   core) default_groups=foundation ;;
   full) default_groups=foundation,active,references,optional ;;
-  *) fail "invalid BOOTSTRAP_MODE: $BOOTSTRAP_MODE (expected core or full)" ;;
+  *) fail "invalid BOOTSTRAP_MODE: $BOOTSTRAP_MODE (expected core, full or pi)" ;;
 esac
 BOOTSTRAP_GROUPS="${BOOTSTRAP_GROUPS:-$default_groups}"
 group_selected() { [[ ",${BOOTSTRAP_GROUPS}," == *",$1,"* ]]; }
@@ -238,6 +226,7 @@ install_mcfly
 install_herdr
 install_uv
 install_pi
+export PATH="$HOME/.local/bin:$PATH"
 bash "$SCRIPT_DIR/setup-rust.sh"
 
 RESTIC_HOME_INSTALLER="$SCRIPT_DIR/../wsl-backup/home/install.sh"

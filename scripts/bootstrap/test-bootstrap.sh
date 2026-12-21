@@ -13,7 +13,7 @@ terminal_windows_template="$root/../../home/run_onchange_after_50-windows-termin
 
 bash -n "$bootstrap" "$bash_custom" "$gh_wrapper" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x "$bootstrap" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
+  shellcheck -x -P "$root" "$bootstrap" "$root/managed-pi.sh" "$root/check-linux.sh" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
 fi
 
 ! grep -q 'releases/latest' "$bootstrap"
@@ -21,7 +21,9 @@ fi
 ! grep -q 'git@github.com' "$bootstrap"
 ! grep -q 'mkdir -p .*HOME/tools' "$bootstrap"
 grep -q 'XDG_RUNTIME_DIR/fnm_multishells' "$bootstrap"
-grep -q 'native fnm-managed Pi is unavailable' "$bootstrap"
+if grep -q 'npm install -g' "$bootstrap" "$root/managed-pi.sh"; then
+  echo 'Pi must not be installed globally' >&2; exit 1
+fi
 grep -q 'DOTFILES_APPLY_WSL_INTEGRATION' "$template"
 grep -q 'DOTFILES_APPLY_WSL_INTEGRATION' "$terminal_windows_template"
 grep -q 'https://github.com/${repository}.git' "$bootstrap"
@@ -60,7 +62,7 @@ second=$(run_clean_home 2>&1)
 for output in "$first" "$second"; do
   grep -q 'install chezmoi 2.69.4' <<<"$output"
   grep -q 'install fnm 1.38.1 and Node v24.21.0' <<<"$output"
-  grep -q 'install Pi 1.8.0' <<<"$output"
+  grep -q 'ensure managed Pi 1.10.0 or newer' <<<"$output"
   grep -q 'install Herdr 0.9.5' <<<"$output"
   grep -q 'install uv 0.8.18' <<<"$output"
   grep -q 'configure native Cargo mold default' <<<"$output"
@@ -92,6 +94,45 @@ fi
 grep -Fq "incorrect link: $tmp/home/.local/bin/ak-git-credential" "$tmp/health.log"
 grep -Fq "Missing executable: $tmp/home/.local/bin/chezmoi" "$tmp/health.log"
 grep -Fq "Missing repository: jchidley/agent-skills" "$tmp/health.log"
+
+# Managed Pi can update itself. Verify compatibility without fnm, global npm,
+# any download cache, or access to the operator's installation.
+(
+  export HOME="$tmp/pi" PATH=/usr/bin:/bin BOOTSTRAP_MODE=pi BOOTSTRAP_OFFLINE=1
+  export XDG_DATA_HOME="$HOME/.local/share"
+  agent="$HOME/.pi/agent"
+  runtime="$XDG_DATA_HOME/pi-node/current/bin"
+  mkdir -p "$runtime" "$agent/bin" "$agent/install" "$HOME/.local/bin"
+  ln -s /bin/true "$runtime/node"
+  ln -s /bin/true "$runtime/npm"
+  printf '#!/bin/sh\ncat "$HOME/.pi/agent/install/current-version"\n' >"$agent/bin/pi"
+  chmod +x "$agent/bin/pi"
+  jq -n --arg path "$HOME/.local/bin/pi" \
+    '{kind:"pi-managed-install",schemaVersion:1,layout:"releases-v1",entrypoint:{type:"symlink",path:$path}}' \
+    >"$agent/install/managed-install.json"
+  release() {
+    local bin="$agent/install/releases/$1/node_modules/.bin"
+    mkdir -p "$bin"
+    ln -s /bin/true "$bin/pi"
+    echo "$1" >"$agent/install/current-version"
+  }
+  release 1.10.0
+  bash "$bootstrap" | grep -qx 'bootstrap-check:pi:1.10.0'
+  [[ "$HOME/.local/bin/pi" -ef "$agent/bin/pi" ]]
+  release 1.11.0
+  bash "$bootstrap" | grep -qx 'bootstrap-check:pi:1.11.0'
+  release 1.9.0
+  if bash "$bootstrap" >"$tmp/pi.log" 2>&1; then echo 'Old Pi accepted' >&2; exit 1; fi
+  grep -q 'older than' "$tmp/pi.log"
+  release 1.12.0
+  rm "$agent/install/releases/1.12.0/node_modules/.bin/pi"
+  if bash "$bootstrap" >"$tmp/pi.log" 2>&1; then echo 'Broken release accepted' >&2; exit 1; fi
+  grep -q 'Broken managed Pi release' "$tmp/pi.log"
+  ln -sfn /bin/true "$HOME/.local/bin/pi"
+  if bash "$bootstrap" >"$tmp/pi.log" 2>&1; then echo 'Foreign Pi accepted' >&2; exit 1; fi
+  grep -q 'incorrect managed Pi link' "$tmp/pi.log"
+  [[ "$HOME/.local/bin/pi" -ef /bin/true ]]
+)
 
 # Exercise the actual top-level set -e caller, not setup_ak in a conditional
 # (which would suppress errexit inside the function). Both skips must finish.
