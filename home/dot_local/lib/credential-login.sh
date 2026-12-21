@@ -64,10 +64,26 @@ credential_login() {
     local now deadline=0 boot saved_boot='' pid='' start='' saved_start='' lock_fd old_pid old_start
     local record="$directory/credential-session"
     [[ $ttl =~ ^[1-9][0-9]*$ ]] && ((ttl <= 72000)) || return 1
-    [[ -f $key && -x $HOME/.local/bin/ak ]] || return 0
+    local secrets="${AK_DIR:-$HOME/git/ak}/secrets" service
+    if [[ ! -x $HOME/.local/bin/ak ]]; then
+        echo 'Cannot unlock: ~/.local/bin/ak is missing or not executable.' >&2
+        return 1
+    fi
+    if [[ -f $key && -s $secrets/ssh-key.gpg && -r $secrets/ssh-key.gpg ]]; then
+        service=ssh-key
+    elif [[ -s $secrets/github.gpg && -r $secrets/github.gpg ]]; then
+        service=github
+    else
+        echo 'Cannot unlock: no provisioned SSH key pair with AK ssh-key, or AK github credential. For GitHub HTTPS use ak set github.' >&2
+        return 1
+    fi
     export GPG_TTY
     GPG_TTY=$(tty)
-    credential_agent_start || return 1
+    if [[ $service == ssh-key ]]; then
+        credential_agent_start || return 1
+    else
+        mkdir -p -m 0700 "$directory" || return 1
+    fi
     exec {lock_fd}>"$directory/credential-login.lock"
     if ! flock -n "$lock_fd"; then
         printf 'Another terminal is unlocking credentials; waiting for it (Ctrl-C to cancel).\n' >&2
@@ -82,8 +98,8 @@ credential_login() {
             deadline=0
         fi
         if [[ ${1:-} == reset ]] || ((now >= deadline)) ||
-           ! AK_INTERACTIVE_UNLOCK=0 "$HOME/.local/bin/ak" get ssh-key >/dev/null 2>&1; then
-            if credential_agent_key_loaded "$key"; then ssh-add -d "$key.pub" >/dev/null 2>&1 || exit 1; fi
+           ! AK_INTERACTIVE_UNLOCK=0 "$HOME/.local/bin/ak" get "$service" >/dev/null 2>&1; then
+            if [[ $service == ssh-key ]] && credential_agent_key_loaded "$key"; then ssh-add -d "$key.pub" >/dev/null 2>&1 || exit 1; fi
             rm -f -- "$record" || exit 1
             old_pid=$(gpg-connect-agent 'GETINFO pid' /bye | awk '$1=="D" {print $2}') || exit 1
             [[ $old_pid =~ ^[0-9]+$ ]] || exit 1
@@ -100,15 +116,15 @@ credential_login() {
             fi
             now=$(credential_login_seconds)
             deadline=$((now + ttl))
-            printf 'Unlock GPG for this login; SSH will share its maximum %s-second window.\n' "$ttl" >&2
-            AK_INTERACTIVE_UNLOCK=1 "$HOME/.local/bin/ak" get ssh-key >/dev/null || exit 1
+            printf 'Unlock GPG for %s (maximum %s seconds).\n' "$service" "$ttl" >&2
+            AK_INTERACTIVE_UNLOCK=1 "$HOME/.local/bin/ak" get "$service" >/dev/null || exit 1
             pid=$(gpg-connect-agent 'GETINFO pid' /bye | awk '$1=="D" {print $2}') || exit 1
             [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/stat ]] || exit 1
             start=$(awk '{print $22}' "/proc/$pid/stat")
         fi
         now=$(credential_login_seconds)
         ((deadline > now)) || { printf 'Unlock window expired; try a new login.\n' >&2; exit 1; }
-        if ! credential_agent_key_loaded "$key"; then
+        if [[ $service == ssh-key ]] && ! credential_agent_key_loaded "$key"; then
             AK_INTERACTIVE_UNLOCK=0 SSH_KEY_CACHE_TTL=$((deadline - now)) credential_agent_load_ssh_key || exit 1
         fi
         temporary=$(mktemp "$directory/credential-session.XXXXXX") || exit 1

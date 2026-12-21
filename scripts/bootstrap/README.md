@@ -134,8 +134,9 @@ It checks foundation repositories, AK integration files, link targets, required
 executables and tool versions against the bootstrap lock. It returns nonzero
 for drift. For managed Pi it checks the link, install marker, private runtime
 and active release. A working newer stable Pi is informational; older, missing
-or broken installations fail. It does not fetch repositories or read vault
-credentials. A full `chezmoi apply` reconciles the AK, direnv, fd and workspace
+or broken installations fail. The credential check reports missing GitHub
+provisioning as an error, and reports optional SSH and GPG cache state separately.
+It does not fetch repositories or decrypt vault credentials. A full `chezmoi apply` reconciles the AK, direnv, fd and workspace
 links. Bootstrap also creates them when home configuration is deferred.
 
 ## AK credential population is a separate migration

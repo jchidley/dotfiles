@@ -61,5 +61,6 @@ else
     failed=1
 fi
 
+bash "$root/check-credentials.sh" || failed=1
 if (( failed )); then exit 1; fi
 echo 'Foundation repositories, links and bootstrap tools match.'

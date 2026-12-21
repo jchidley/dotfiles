@@ -103,6 +103,29 @@ source "$TEST_REPO/home/dot_bashrc_custom"
 }
 credential_agent_key_loaded || exit 1
 printf 'PASS: real GPG, SSH and direnv; expiry, cached reuse, unchanged deadline and early cache loss\n'
+set -e
+mv "$HOME/.ssh/id_ed25519" "$TEST_WORK/saved-key"
+if credential-unlock; then echo 'empty AK login succeeded' >&2; exit 1; fi
+echo 'Disposable Login Test' >"$AK_DIR/.gpg-key-id"
+cp "$AK_DIR/secrets/api.gpg" "$AK_DIR/secrets/git.gpg"
+check="$TEST_REPO/scripts/bootstrap/check-credentials.sh"
+if bash "$check" >"$TEST_WORK/check" 2>&1; then echo 'git mistaken for github' >&2; exit 1; fi
+grep -q 'separate git entry' "$TEST_WORK/check"
+cp "$AK_DIR/secrets/api.gpg" "$AK_DIR/secrets/github.gpg"
+bash "$check" >"$TEST_WORK/check"
+grep -q 'passphrase cached' "$TEST_WORK/check"
+gpg-connect-agent RELOADAGENT /bye >/dev/null
+bash "$check" >"$TEST_WORK/check"
+grep -q 'no AK passphrase cache confirmed' "$TEST_WORK/check"
+credential_agent_start() { echo 'GitHub-only login started SSH' >&2; return 1; }
+credential_agent_load_ssh_key() { echo 'GitHub-only login loaded SSH' >&2; return 1; }
+credential-reset
+AK_INTERACTIVE_UNLOCK=0 ak get github >/dev/null
+session=$(<"$XDG_RUNTIME_DIR/credential-session")
+credential-unlock
+[[ $(<"$XDG_RUNTIME_DIR/credential-session") == "$session" ]]
+[[ $(wc -l <"$TEST_WORK/prompts") == 4 ]]
+printf 'PASS: GitHub-only unlock and cached reuse without an SSH key\n'
 exit
 LOGIN
 TERM=xterm-256color script -q -e -c "bash --noprofile --norc -i $work/login" /dev/null </dev/null

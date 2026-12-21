@@ -13,7 +13,7 @@ terminal_windows_template="$root/../../home/run_onchange_after_50-windows-termin
 
 bash -n "$bootstrap" "$bash_custom" "$gh_wrapper" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x -P "$root" "$bootstrap" "$root/managed-pi.sh" "$root/check-linux.sh" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
+  shellcheck -x -P "$root" "$bootstrap" "$root/managed-pi.sh" "$root/check-linux.sh" "$root/check-credentials.sh" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
 fi
 
 ! grep -q 'releases/latest' "$bootstrap"

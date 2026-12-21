@@ -15,6 +15,22 @@ Windows is the trusted host. Windows Git uses Git Credential Manager for HTTPS, 
 
 Choose isolation at launch. A local-only agent can edit, diff and commit without GitHub credentials. Do not start an isolated agent with the whole trusted direnv environment or expose Windows drives/interop, AK/GPG/SSH agent sockets, or the trusted home directory. Give a run that needs GitHub only the repository access and lifetime its work requires; a trusted host process can push its reviewed commits instead. A token already passed to a process remains usable until GitHub expires or revokes it, even after the local unlock window closes.
 
+## GitHub HTTPS on a Linux machine without a local SSH identity
+
+After AK initialization, run `ak set github` in the target terminal and enter the
+machine's GitHub token at the hidden prompt. The service name is `github`, not
+`git`. The encrypted file belongs to that machine's vault. Other AK services
+can be provisioned separately with `ak set <service>` as needed.
+
+```bash
+credential-unlock && git -C ~/git/agent-skills ls-remote --exit-code origin HEAD
+```
+
+With no usable SSH identity and AK passphrase pair, login unlocks the GitHub
+entry instead, without loading an SSH key. An empty vault returns an error.
+`bash scripts/bootstrap/check-credentials.sh` reports file presence and GPG
+cache metadata without decrypting credentials. It does not test GitHub access.
+
 ## Recover a stale Linux AK checkout
 
 Bootstrap clones AK separately and skips existing checkouts. If Git reports a
@@ -50,7 +66,7 @@ The GPG configuration retains 72,000-second default and maximum cache limits. A 
 
 The deadline is measured from before the prompt, using monotonic uptime and boot identity. Time spent answering the prompt consumes part of the window, so SSH cannot receive an extra 20 hours after a long prompt. It is a maximum shared window, not a claim that the two independent agents expire in the same millisecond.
 
-Before reusing a window, `credential-unlock` checks that AK can still decrypt the SSH credential without prompting. It discards the result. If GPG has lost the passphrase, a live agent and a loaded SSH identity are not enough: the coordinator starts a new window. Otherwise, it leaves the loaded SSH key and deadline alone. If the key needs reloading within the window, it receives only the remaining lifetime. The session record also identifies the GPG agent process and start time; a detected restart causes a fresh window at the next visible login. This is not a background monitor: manually killing GPG mid-session does not immediately remove a key from the separate SSH agent. Its original deadline still applies.
+Before reusing a window, `credential-unlock` checks that AK can still decrypt the selected SSH or GitHub credential without prompting. It discards the result. If GPG has lost the passphrase, a live agent and a loaded SSH identity are not enough: the coordinator starts a new window. Otherwise, it leaves the loaded SSH key and deadline alone. If the key needs reloading within the window, it receives only the remaining lifetime. The session record also identifies the GPG agent process and start time; a detected restart causes a fresh window at the next visible login. This is not a background monitor: manually killing GPG mid-session does not immediately remove a key from the separate SSH agent. Its original deadline still applies.
 
 ## Why the old startup hung
 
