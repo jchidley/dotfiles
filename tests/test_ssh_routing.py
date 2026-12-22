@@ -13,7 +13,7 @@ _TESTS_DIR = str(Path(__file__).resolve().parent)
 if _TESTS_DIR not in sys.path:
     sys.path.insert(0, _TESTS_DIR)
 
-from _helpers import REPO_ROOT  # noqa: E402
+from _helpers import IS_WINDOWS, REPO_ROOT, ps_single_quote, run_pwsh  # noqa: E402
 
 SOURCE_PATH = REPO_ROOT / "home" / "private_dot_ssh" / "private_config"
 
@@ -104,12 +104,19 @@ class SshRoutingTests(unittest.TestCase):
                 "Host other-nuc\n  HostName other-nuc.chidley.home\n  StrictHostKeyChecking yes\n",
                 encoding="utf-8",
             )
+            if IS_WINDOWS:
+                # Windows OpenSSH rejects the inherited OWNER RIGHTS entry on includes.
+                result = run_pwsh(["-Command",
+                    "$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
+                    f"icacls.exe {ps_single_quote(str(included))} /inheritance:r /grant:r \"*${{sid}}:(F)\""
+                ])
+                self.assertEqual(result.returncode, 0, result.stderr)
             config_path = base / "config"
             text = SOURCE_PATH.read_text(encoding="utf-8")
             text = re.sub(r"^Include ~/\.ssh/local\.conf$", "", text, flags=re.MULTILINE)
             text = re.sub(
                 r"^Include ~/\.ssh/nuc-names\.conf$",
-                lambda _: f"Include {included}",
+                lambda _: f'Include "{included.as_posix()}"',
                 text,
                 flags=re.MULTILINE,
             )

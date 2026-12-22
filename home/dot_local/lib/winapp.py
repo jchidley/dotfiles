@@ -246,8 +246,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     registry = os.path.join(home, ".config", "winapp", "apps.tsv")
 
     if parsed.mode in ("add", "change"):
-        import fcntl
-
         name, raw_exe = parsed.args
         try:
             validate_app_name(name)
@@ -264,6 +262,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _fail(str(exc))
         if any(ch in new_exe for ch in ("\t", "\n", "\r")):
             return _fail("Executable path cannot contain tabs or line breaks")
+
+        import fcntl
 
         lock_path = f"{registry}.lock"
         with open(lock_path, "a+", encoding="utf-8") as lock_file:

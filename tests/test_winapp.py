@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 from pathlib import Path
 import subprocess
@@ -14,7 +15,7 @@ _TESTS_DIR = str(Path(__file__).resolve().parent)
 if _TESTS_DIR not in sys.path:
     sys.path.insert(0, _TESTS_DIR)
 
-from _helpers import load_lib  # noqa: E402
+from _helpers import IS_WINDOWS, load_lib  # noqa: E402
 
 winapp = load_lib("winapp")
 
@@ -102,6 +103,10 @@ class WslPathErrorTests(unittest.TestCase):
             stderr = io.StringIO()
             with (
                 mock.patch.dict(winapp.os.environ, {"HOME": tmp}),
+                # A native Windows temp path is not a WSL path. Stub just the first
+                # conversion so the failure under test is always wslpath -w.
+                mock.patch.object(winapp, "_to_linux", return_value=str(fake_exe))
+                if IS_WINDOWS else contextlib.nullcontext(),
                 mock.patch.object(winapp.subprocess, "run", return_value=failed),
                 mock.patch.object(sys, "stderr", stderr),
             ):
