@@ -1,0 +1,48 @@
+"""Platform boundaries and login PATH contracts."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _helpers import ChezmoiFixture, IS_LINUX
+
+
+class PlatformTests(unittest.TestCase):
+    def test_managed_paths(self):
+        for system, kernel, wsl in [
+            ("windows", "", False),
+            ("linux", "6.12.0-amd64", False),
+            ("linux", "6.18.0-microsoft-standard-WSL2", True),
+        ]:
+            with self.subTest(kernel=kernel), ChezmoiFixture(system) as f:
+                result = f.chezmoi(["managed"], kernel_release=kernel)
+                paths = set(result.stdout.replace("\\", "/").splitlines())
+                for path in (".profile", ".config/direnv", ".config/environment.d",
+                             ".local/lib/credential-login.sh", ".local/bin/pimin"):
+                    self.assertEqual(path in paths, system == "linux", path)
+                for path in (".local/bin/winapp", ".local/lib/winapp.py"):
+                    self.assertEqual(path in paths, wsl, path)
+                self.assertEqual(".local/bin/pimin.ps1" in paths, system == "windows")
+                for name in ("mcfly-import", "mcfly-export"):
+                    self.assertNotIn(".local/bin/" + name, paths)
+
+    @unittest.skipUnless(IS_LINUX, "Debian shell startup")
+    def test_repeated_login_and_noninteractive_bash(self):
+        with ChezmoiFixture() as f:
+            local = f.home / ".local/bin"
+            local.mkdir(parents=True)
+            (f.home / "bin").mkdir()
+            f.chezmoi(["apply", "--exclude=scripts", f.home / ".profile", f.home / ".bashrc"])
+            for shell, startup in [("sh", ".profile"), ("bash", ".profile"), ("bash", ".bashrc")]:
+                with self.subTest(shell=shell, startup=startup):
+                    result = subprocess.run(
+                        [shell, "-c", f'. ~/{startup}; . ~/{startup}; printf %s "$PATH"'],
+                        env={"HOME": str(f.home), "PATH": f"{os.defpath}:{local}:{local}"}, text=True,
+                        capture_output=True, check=True,
+                    )
+                    entries = result.stdout.split(":")
+                    self.assertEqual(entries[0], str(local))
+                    self.assertEqual(entries.count(str(local)), 1)
+                    self.assertEqual(entries.count(str(f.home / "bin")), int(startup == ".profile"))

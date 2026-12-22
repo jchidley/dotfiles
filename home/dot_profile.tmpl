@@ -1,0 +1,7 @@
+# Debian login paths, including non-Bash login shells.
+{{ template "path_prepend" . }}
+path_prepend "$HOME/bin"
+path_prepend "$HOME/.local/bin"
+if [ -n "${BASH_VERSION-}" ] && [ -r "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
+fi

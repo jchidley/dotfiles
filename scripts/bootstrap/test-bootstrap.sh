@@ -6,12 +6,18 @@ bootstrap="$root/debian-bootstrap-safe.sh"
 bash_custom="$root/../../home/dot_bashrc_custom"
 gh_wrapper="$root/../../home/dot_local/bin/executable_gh"
 web_search="$root/../../home/dot_local/bin/executable_web-search"
-herdr_helix="$root/../../home/dot_local/bin/executable_herdr-helix"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+herdr_helix="$tmp/herdr-helix"
+chezmoi --source "$root/../.." execute-template --file "$root/../../home/dot_local/bin/executable_herdr-helix.tmpl" >"$herdr_helix"
 hh_link="$root/../../home/dot_local/bin/symlink_hh"
 template="$root/../../home/run_onchange_after_20-wsl-config.sh.tmpl"
 terminal_windows_template="$root/../../home/run_onchange_after_50-windows-terminal.ps1.tmpl"
 
-bash -n "$bootstrap" "$bash_custom" "$gh_wrapper" "$web_search" "$herdr_helix" "$root/setup-rust.sh"
+for script in "$bootstrap" "$bash_custom" "$gh_wrapper" "$web_search" "$herdr_helix" "$root/setup-rust.sh"; do
+  bash -n "$script"
+done
+chezmoi --source "$root/../.." execute-template --file "$root/../../home/dot_profile.tmpl" | sh -n
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -x -P "$root" "$bootstrap" "$root/managed-pi.sh" "$root/check-linux.sh" "$root/check-credentials.sh" "$gh_wrapper" "$herdr_helix" "$root/setup-rust.sh"
 fi
@@ -39,8 +45,6 @@ grep -q 'DOTFILES_WORKSPACE=.*git/dotfiles' "$bootstrap"
 grep -q 'BOOTSTRAP_SETUP_AK=0' "$root/New-BootstrappedDebianWsl.ps1"
 grep -q 'BOOTSTRAP_SETUP_AK=0' "$root/Test-PristineDebianBootstrap.ps1"
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home/git/ak/bin" "$tmp/home/.local/share/chezmoi/.git"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/home/git/ak/bin/ak"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/home/git/ak/bin/ak-git-credential"
@@ -67,11 +71,9 @@ for output in "$first" "$second"; do
   grep -q 'install Herdr 0.9.5' <<<"$output"
   grep -q 'install uv 0.8.18' <<<"$output"
   grep -q 'configure native Cargo mold default' <<<"$output"
-  grep -q 'ln -sfn /usr/bin/fdfind .*\.local/bin/fd' <<<"$output"
+  grep -q 'apply --include=symlinks .*\.local/bin/fd .*git/dotfiles .*\.local/bin/ak-git-credential' <<<"$output"
   grep -q 'git clone https://github.com/example/tools.git' <<<"$output"
   grep -q 'standard passphrase-protected GPG identity' <<<"$output"
-  grep -q 'ln -sfn .*ak-git-credential .*\.local/bin/ak-git-credential' <<<"$output"
-  grep -q 'ln -sfn .*\.local/share/chezmoi .*git/dotfiles' <<<"$output"
   grep -q 'Bootstrap complete' <<<"$output"
 done
 [[ ! -e "$tmp/home/tools" ]]
@@ -95,6 +97,19 @@ fi
 grep -Fq "incorrect link: $tmp/home/.local/bin/ak-git-credential" "$tmp/health.log"
 grep -Fq "Missing executable: $tmp/home/.local/bin/chezmoi" "$tmp/health.log"
 grep -Fq "Missing repository: jchidley/agent-skills" "$tmp/health.log"
+
+# A symlink-only apply does not run hooks or deploy other home files.
+(
+  export HOME="$tmp/link-home"
+  mkdir -p "$HOME/.local/bin" "$HOME/.config/direnv/lib" "$HOME/git"
+  chezmoi --source "$root/../.." apply --include=symlinks "$HOME/git/dotfiles" \
+    "$HOME/.local/bin/ak" "$HOME/.local/bin/ak-git-credential" "$HOME/.config/direnv/lib/ak.sh"
+  [[ $(readlink "$HOME/git/dotfiles") == "$HOME/.local/share/chezmoi" ]]
+  [[ $(readlink "$HOME/.local/bin/ak") == "$HOME/git/ak/bin/ak" ]]
+  [[ $(readlink "$HOME/.local/bin/ak-git-credential") == "$HOME/git/ak/bin/ak-git-credential" ]]
+  [[ $(readlink "$HOME/.config/direnv/lib/ak.sh") == "$HOME/git/ak/integrations/direnv.sh" ]]
+  [[ ! -e "$HOME/.bashrc" ]]
+)
 
 # Exercise the real offline installer in isolation, including reinstallation.
 (

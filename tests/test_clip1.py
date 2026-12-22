@@ -17,6 +17,7 @@ from _helpers import (  # noqa: E402
     IS_WINDOWS,
     REPO_ROOT,
     load_lib,
+    rendered_launcher,
     render_chezmoiignore,
     resolve_uv,
     run_pwsh,
@@ -25,10 +26,10 @@ from _helpers import (  # noqa: E402
 )
 
 clip1 = load_lib("clip1")
-BASH_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "executable_clip1"
+BASH_SCRIPT = rendered_launcher("clip1")
 C1_SYMLINK = REPO_ROOT / "home" / "dot_local" / "bin" / "symlink_c1"
-PS_CLIP1_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "clip1.ps1"
-PS_C1_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "c1.ps1"
+PS_CLIP1_SCRIPT = rendered_launcher("clip1.ps1")
+PS_C1_SCRIPT = PS_CLIP1_SCRIPT.with_name("c1.ps1")
 PYTHON_CORE = REPO_ROOT / "home" / "dot_local" / "lib" / "clip1.py"
 
 

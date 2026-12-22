@@ -2,14 +2,14 @@
 set -euo pipefail
 
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-script="$(dirname -- "$script_dir")/lib/pimin.py"
+script="$(dirname -- "$script_dir")/lib/{{ . }}.py"
 if [[ ! -r "$script" ]]; then
   printf '%s: missing core script: %s\n' "${0##*/}" "$script" >&2
   exit 1
 fi
 
-if [[ -n "${PIMIN_UV:-}" ]]; then
-  uv_bin="$PIMIN_UV"
+if [[ -n "{{ printf "${%s_UV:-}" (upper .) }}" ]]; then
+  uv_bin="${{ . | upper }}_UV"
 elif command -v uv >/dev/null 2>&1; then
   uv_bin="$(command -v uv)"
 else
@@ -21,4 +21,4 @@ if [[ ! -x "$uv_bin" ]]; then
   exit 1
 fi
 
-PIMIN_INVOKED_AS="${0##*/}" exec "$uv_bin" run --no-project --offline -- python "$script" "$@"
+{{ if eq . "pimin" }}PIMIN_INVOKED_AS="${0##*/}" {{ end }}exec "$uv_bin" run --no-project --offline -- python "$script" "$@"

@@ -295,6 +295,12 @@ class AgyStatusLineConfigAndCliTests(unittest.TestCase):
                     fixture.chezmoi(["apply", "--parent-dirs", script_target])
                     self.assertTrue(script_target.exists())
 
+    def test_preserves_local_neon_effort_preference(self) -> None:
+        with ChezmoiFixture("linux") as fixture:
+            path = self._write_settings(fixture, '{"orchestrator":{"planner":"Gemini Neon (XHigh)"}}')
+            fixture.chezmoi(["apply", "--parent-dirs", path])
+            self.assertEqual(json.loads(self._read_raw(path))["orchestrator"]["planner"], "Gemini Neon (XHigh)")
+
     def test_chezmoi_fails_loudly_and_preserves_malformed_or_non_object_settings(self) -> None:
         with ChezmoiFixture("linux", prefix="agy-statusline-") as fixture:
             malformed = '{"statusLine": {'

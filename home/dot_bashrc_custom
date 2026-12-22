@@ -28,7 +28,7 @@ fi
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 _windows_env_dir="$HOME/git/agent-skills/skills/windows-env"
-if [[ -x "$_windows_env_dir/win-open" ]]; then
+if [[ -n ${WSL_INTEROP:-${WSL_DISTRO_NAME:-}} && -x "$_windows_env_dir/win-open" ]]; then
   export BROWSER="$_windows_env_dir/win-open"
 fi
 unset _windows_env_dir

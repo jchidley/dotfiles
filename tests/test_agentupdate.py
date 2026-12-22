@@ -18,6 +18,7 @@ from _helpers import (  # noqa: E402
     IS_WINDOWS,
     REPO_ROOT,
     load_lib,
+    rendered_launcher,
     ps_single_quote,
     render_chezmoiignore,
     resolve_uv,
@@ -27,8 +28,8 @@ from _helpers import (  # noqa: E402
 )
 
 agentupdate = load_lib("agentupdate")
-BASH_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "executable_agentupdate"
-PS_SCRIPT = REPO_ROOT / "home" / "dot_local" / "bin" / "agentupdate.ps1"
+BASH_SCRIPT = rendered_launcher("agentupdate")
+PS_SCRIPT = rendered_launcher("agentupdate.ps1")
 PYTHON_CORE = REPO_ROOT / "home" / "dot_local" / "lib" / "agentupdate.py"
 WIN_EXEC_LIB = REPO_ROOT / "home" / "dot_local" / "lib" / "_win_exec.py"
 AGENTS = ("pi", "agy", "codex", "claude")

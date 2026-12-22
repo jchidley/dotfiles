@@ -21,66 +21,25 @@
   "toolPermission" "always-proceed"
   "verbosity" "low"
 -}}
-{{- $desiredPlanner := "Gemini Neon (High)" -}}
-{{- $desiredExecutor := "Gemini Helium (XHigh)" -}}
-{{- $existingStatusLine := get $config "statusLine" -}}
-{{- $statusLineOk := false -}}
-{{- if kindIs "map" $existingStatusLine -}}
-  {{- $slType := get $existingStatusLine "type" -}}
-  {{- $slCommand := get $existingStatusLine "command" -}}
-  {{- $slEnabled := get $existingStatusLine "enabled" -}}
-  {{- if and (kindIs "string" $slType) (kindIs "string" $slCommand) (kindIs "bool" $slEnabled) -}}
-    {{- if and (eq $slType "command") (eq $slCommand $desiredCommand) (eq $slEnabled true) -}}
-      {{- $statusLineOk = true -}}
-    {{- end -}}
+{{- /* Keep local Neon effort preferences while migrating older planners. */ -}}
+{{- $before := toJson $config -}}
+{{- range $key, $value := $desiredScalars -}}
+  {{- $_ := set $config $key $value -}}
+{{- end -}}
+{{- range $key := list "statusLine" "orchestrator" -}}
+  {{- if not (kindIs "map" (get $config $key)) -}}
+    {{- $_ := set $config $key (dict) -}}
   {{- end -}}
 {{- end -}}
-{{- $scalarsOk := true -}}
-{{- range $key, $want := $desiredScalars -}}
-  {{- if not (hasKey $config $key) -}}
-    {{- $scalarsOk = false -}}
-  {{- else -}}
-    {{- $actual := get $config $key -}}
-    {{- if kindIs (kindOf $want) $actual -}}
-      {{- if ne $actual $want -}}
-        {{- $scalarsOk = false -}}
-      {{- end -}}
-    {{- else -}}
-      {{- $scalarsOk = false -}}
-    {{- end -}}
-  {{- end -}}
+{{- $_ := set $config.statusLine "type" "command" -}}
+{{- $_ := set $config.statusLine "command" $desiredCommand -}}
+{{- $_ := set $config.statusLine "enabled" true -}}
+{{- if not (deepEqual (get $config.orchestrator "planner") "Gemini Neon (XHigh)") -}}
+  {{- $_ := set $config.orchestrator "planner" "Gemini Neon (High)" -}}
 {{- end -}}
-{{- $existingOrchestrator := get $config "orchestrator" -}}
-{{- $orchestratorOk := false -}}
-{{- if kindIs "map" $existingOrchestrator -}}
-  {{- $orchPlanner := get $existingOrchestrator "planner" -}}
-  {{- $orchExecutor := get $existingOrchestrator "executor" -}}
-  {{- if and (kindIs "string" $orchPlanner) (kindIs "string" $orchExecutor) -}}
-    {{- if and (eq $orchPlanner $desiredPlanner) (eq $orchExecutor $desiredExecutor) -}}
-      {{- $orchestratorOk = true -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- if and $statusLineOk $scalarsOk $orchestratorOk -}}
+{{- $_ := set $config.orchestrator "executor" "Gemini Helium (XHigh)" -}}
+{{- if eq $before (toJson $config) -}}
   {{- $original -}}
 {{- else -}}
-  {{- $nextStatusLine := dict -}}
-  {{- if kindIs "map" $existingStatusLine -}}
-    {{- $nextStatusLine = merge $nextStatusLine $existingStatusLine -}}
-  {{- end -}}
-  {{- $_ := set $nextStatusLine "type" "command" -}}
-  {{- $_ := set $nextStatusLine "command" $desiredCommand -}}
-  {{- $_ := set $nextStatusLine "enabled" true -}}
-  {{- $_ := set $config "statusLine" $nextStatusLine -}}
-  {{- range $key, $want := $desiredScalars -}}
-    {{- $_ := set $config $key $want -}}
-  {{- end -}}
-  {{- $nextOrchestrator := dict -}}
-  {{- if kindIs "map" $existingOrchestrator -}}
-    {{- $nextOrchestrator = merge $nextOrchestrator $existingOrchestrator -}}
-  {{- end -}}
-  {{- $_ := set $nextOrchestrator "planner" $desiredPlanner -}}
-  {{- $_ := set $nextOrchestrator "executor" $desiredExecutor -}}
-  {{- $_ := set $config "orchestrator" $nextOrchestrator -}}
   {{- toPrettyJson $config -}}
 {{- end -}}

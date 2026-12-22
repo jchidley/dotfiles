@@ -1,0 +1,17 @@
+command	debian	windows
+node	~/.local/bin	~/scoop/apps/nodejs-lts/current
+npm	~/.local/bin	~/scoop/apps/nodejs-lts/current
+npx	~/.local/bin	~/scoop/apps/nodejs-lts/current
+uv	~/.local/bin	~/.local/bin
+uvx	~/.local/bin	~/.local/bin
+chezmoi	~/.local/bin	~/scoop/shims
+hx	/usr/bin	~/AppData/Local/Microsoft/WinGet/Links
+fd	~/.local/bin	~/scoop/shims
+rg	/usr/bin	~/scoop/shims
+gh	~/.local/bin	%ProgramFiles%/GitHub CLI
+pi	~/.local/bin	~/.pi/agent/bin
+zoxide	/usr/bin	~/scoop/shims
+herdr	~/.local/bin	~/.herdr/packages/standalone/releases/*
+mcfly	~/.local/bin	-
+starship	-	~/scoop/shims
+nvim	/usr/bin	~/scoop/shims

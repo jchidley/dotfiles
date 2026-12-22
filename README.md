@@ -21,7 +21,22 @@ chezmoi status
 ```
 
 An empty `chezmoi status` means the managed files match their targets.
-For optional workspace setup, see [Debian bootstrap](scripts/bootstrap/README.md).
+For optional workspace setup and the cross-platform PATH audit, see
+[Debian bootstrap](scripts/bootstrap/README.md).
+
+## Configuration ownership
+
+- Linux login shells use `.profile`; Bash also puts `~/.local/bin` first
+  for SSH commands. WSL alone gets the Windows application bridge.
+- Python utilities share launcher templates in
+  `home/.chezmoitemplates/launchers/`. The rendered scripts run offline
+  with uv and keep their per-command overrides.
+- Helix and shell settings are declarative. Pi preserves selected runtime
+  state; Antigravity merges managed settings into the existing JSON and
+  keeps a locally selected Neon XHigh planner (High by default).
+- PowerShell automation loads the base environment without prompt setup
+  or changing directories. Interactive Starship and Zoxide init scripts
+  are cached by executable, modification time and arguments.
 
 ## Managed configuration
 

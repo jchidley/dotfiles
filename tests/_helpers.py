@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import atexit
+import functools
 import importlib.util
 import json
 import os
@@ -155,8 +157,11 @@ class ChezmoiFixture:
         input_text: str | None = None,
         check: bool = True,
         include_home_dir: bool = True,
+        kernel_release: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         data: dict[str, object] = {"os": self.os_name}
+        if kernel_release is not None:
+            data["kernel"] = {"osrelease": kernel_release}
         if include_home_dir:
             data["homeDir"] = str(self.home)
         cmd = [
@@ -189,6 +194,23 @@ class ChezmoiFixture:
                 f"chezmoi failed (exit {result.returncode}): {' '.join(cmd)}\n{result.stderr}"
             )
         return result
+
+
+@functools.cache
+def rendered_launcher(name: str) -> Path:
+    """Render the deployed launcher beside its cores and command aliases."""
+    windows = name.endswith(".ps1")
+    fixture = ChezmoiFixture("windows" if windows else "linux")
+    atexit.register(fixture.cleanup)
+    local = fixture.home / ".local"
+    source = REPO_ROOT / "home" / "dot_local"
+    shutil.copytree(source / "lib", local / "lib", ignore=shutil.ignore_patterns("__pycache__"))
+    target = local / "bin" / name
+    template = source / "bin" / (name + ".tmpl" if windows else f"executable_{name}.tmpl")
+    write_executable(target, fixture.chezmoi(["execute-template", "--file", template]).stdout)
+    if name == "clip1.ps1":
+        shutil.copyfile(source / "bin/c1.ps1", target.with_name("c1.ps1"))
+    return target
 
 
 def render_chezmoiignore(os_name: str) -> list[str]:

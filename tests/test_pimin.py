@@ -20,6 +20,7 @@ from _helpers import (  # noqa: E402
     IS_WINDOWS,
     REPO_ROOT,
     load_lib,
+    rendered_launcher,
     ps_single_quote,
     render_chezmoiignore,
     resolve_uv,
@@ -139,7 +140,7 @@ class PiminLauncherTests(unittest.TestCase):
             [".local/bin/jpimin", ".local/bin/pimin"],
         )
 
-        bash_launcher = (REPO_ROOT / "home/dot_local/bin/executable_pimin").read_bytes().decode("utf-8")
+        bash_launcher = rendered_launcher("pimin").read_bytes().decode("utf-8")
         self.assertTrue(bash_launcher.startswith("#!/usr/bin/env bash\n"))
         self.assertNotIn("\r", bash_launcher, "executable_pimin must not contain CR bytes")
         self.assertNotIn(
@@ -183,7 +184,7 @@ class PiminLauncherTests(unittest.TestCase):
                     (lib_dir / "_win_exec.py").write_bytes((source_lib / "_win_exec.py").read_bytes())
                     (lib_dir / "pimin.py").write_bytes((source_lib / "pimin.py").read_bytes())
                     pimin_bin = bin_dir / "pimin"
-                    pimin_bin.write_bytes((source_bin / "executable_pimin").read_bytes())
+                    pimin_bin.write_bytes(rendered_launcher("pimin").read_bytes())
                     pimin_bin.chmod(0o755)
                     target = (source_bin / "symlink_jpimin").read_text(encoding="utf-8").strip()
                     self.assertEqual(target, "pimin")
@@ -228,7 +229,7 @@ class PiminLauncherTests(unittest.TestCase):
 
     @unittest.skipUnless(IS_WINDOWS, "PowerShell pimin.ps1 test runs on Windows")
     def test_powershell_pimin_forwards_fixed_flags_literal_args_and_exit_status(self) -> None:
-        ps_script = REPO_ROOT / "home/dot_local/bin/pimin.ps1"
+        ps_script = rendered_launcher("pimin.ps1")
         uv_exe = resolve_uv()
         with tempfile.TemporaryDirectory(prefix="pi-min-ps-") as tmp:
             bin_dir = Path(tmp) / "bin"

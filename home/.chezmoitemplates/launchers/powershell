@@ -3,27 +3,36 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
-$script = Join-Path (Split-Path $PSScriptRoot -Parent) 'lib\clip1.py'
+$script = Join-Path (Split-Path $PSScriptRoot -Parent) 'lib\{{ . }}.py'
 if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
-    [Console]::Error.WriteLine("clip1: missing core script: $script")
+    [Console]::Error.WriteLine("{{ . }}: missing core script: $script")
     exit 1
 }
 
-$uvExe = if ($env:CLIP1_UV) {
-    $env:CLIP1_UV
+$uvExe = if ($env:{{ upper . }}_UV) {
+    $env:{{ upper . }}_UV
 } else {
     $cmd = Get-Command -Name 'uv' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $cmd) { $cmd.Source } else { Join-Path $PSScriptRoot 'uv.exe' }
 }
 
 if (-not (Test-Path -LiteralPath $uvExe -PathType Leaf)) {
-    [Console]::Error.WriteLine("clip1: uv not found on PATH (expected $uvExe)")
+    [Console]::Error.WriteLine("{{ . }}: uv not found on PATH (expected $uvExe)")
     exit 1
 }
 
+{{ if eq . "clip1" -}}
 if ($MyInvocation.ExpectingInput) {
     $input | & $uvExe run --no-project --offline -- python $script @args
-} else {
-    & $uvExe run --no-project --offline -- python $script @args
+    exit $LASTEXITCODE
 }
+{{ else -}}
+{{ if eq . "pimin" -}}
+$env:PIMIN_INVOKED_AS = 'pimin'
+{{ end -}}
+if (-not $env:{{ upper . }}_PWSH) {
+    $env:{{ upper . }}_PWSH = (Get-Process -Id $PID).Path
+}
+{{ end -}}
+& $uvExe run --no-project --offline -- python $script @args
 exit $LASTEXITCODE

@@ -223,7 +223,6 @@ if [[ "$BOOTSTRAP_DRY_RUN" != 1 ]]; then
   marker gh "$(gh --version | head -n 1)"
 fi
 run mkdir -p "$HOME/git" "$HOME/work" "$HOME/.local/bin" "$BOOTSTRAP_STATE_DIR"
-run ln -sfn /usr/bin/fdfind "$HOME/.local/bin/fd"
 install_chezmoi
 install_node
 install_mcfly
@@ -255,23 +254,23 @@ while IFS=$'\t' read -r group _kind repository destination profiles extra; do
   [[ "$BOOTSTRAP_DRY_RUN" == 1 ]] || marker "repository-$repository" "$(git -C "$destination" rev-parse HEAD)"
 done < "$MANIFEST"
 
-DOTFILES_SOURCE="$HOME/.local/share/chezmoi"
+# Only prerequisite links are needed before AK setup. Their destinations and
+# sources are managed by chezmoi even when the full home apply is deferred.
+links=("$HOME/.local/bin/fd")
 DOTFILES_WORKSPACE="$HOME/git/dotfiles"
-if [[ -d "$DOTFILES_SOURCE/.git" ]]; then
+if [[ -d "$HOME/.local/share/chezmoi/.git" ]]; then
   [[ ! -e "$DOTFILES_WORKSPACE" || -L "$DOTFILES_WORKSPACE" ]] || fail "refusing to replace non-symlink dotfiles workspace: $DOTFILES_WORKSPACE"
-  run ln -sfn "$DOTFILES_SOURCE" "$DOTFILES_WORKSPACE"
+  links+=("$DOTFILES_WORKSPACE")
 fi
-
 AK_REPO="$HOME/git/ak"
 if [[ -x "$AK_REPO/bin/ak" ]]; then
-  run ln -sfn "$AK_REPO/bin/ak" "$HOME/.local/bin/ak"
-  [[ ! -x "$AK_REPO/bin/ak-ssh-askpass" ]] || run ln -sfn "$AK_REPO/bin/ak-ssh-askpass" "$HOME/.local/bin/ak-ssh-askpass"
   helper="$AK_REPO/bin/ak-git-credential"
   [[ -f "$helper" && -x "$helper" ]] || fail "Missing executable $helper. Update ~/git/ak (see docs/WSL-CREDENTIAL-LOGIN.md)."
-  run ln -sfn "$helper" "$HOME/.local/bin/ak-git-credential"
+  links+=("$HOME/.local/bin/ak" "$HOME/.local/bin/ak-git-credential" "$HOME/.config/direnv/lib/ak.sh")
+  [[ ! -x "$AK_REPO/bin/ak-ssh-askpass" ]] || links+=("$HOME/.local/bin/ak-ssh-askpass")
   run mkdir -p "$HOME/.config/direnv/lib"
-  run ln -sfn "$AK_REPO/integrations/direnv.sh" "$HOME/.config/direnv/lib/ak.sh"
 fi
+run "$HOME/.local/bin/chezmoi" --source "$SCRIPT_DIR/../.." apply --include=symlinks "${links[@]}"
 setup_ak
 if [[ -x "$HOME/git/agent-skills/install.sh" ]]; then
   run "$HOME/git/agent-skills/install.sh" install pi

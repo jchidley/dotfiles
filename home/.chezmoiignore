@@ -19,7 +19,8 @@ prn
 {{ if ne .chezmoi.os "linux" }}
 .bashrc
 .bashrc_custom
-.config/environment.d/10-local-bin.conf
+.profile
+.config/environment.d
 ./bash_shell_hints
 .tmux.conf
 .config/helix
@@ -27,7 +28,6 @@ prn
 .gnupg
 .local/lib/credential-agent.sh
 .local/lib/credential-login.sh
-.local/lib/winapp.py
 .local/lib/herdr_helix.py
 .local/bin/jpi
 .local/bin/jpimin
@@ -35,7 +35,6 @@ prn
 .local/bin/herdr-helix
 .local/bin/hh
 .local/bin/web-search
-.local/bin/winapp
 .local/bin/clip1
 .local/bin/c1
 .local/bin/agentupdate
@@ -43,8 +42,13 @@ prn
 .local/bin/ak
 .local/bin/ak-ssh-askpass
 .local/bin/ak-git-credential
-.config/direnv/lib/ak.sh
+.config/direnv
 git/dotfiles
+{{ end }}
+{{ $kernel := get .chezmoi "kernel" | default dict }}
+{{ if not (and (eq .chezmoi.os "linux") (contains "microsoft" (lower (get $kernel "osrelease")))) }}
+.local/bin/winapp
+.local/lib/winapp.py
 {{ end }}
 {{ if or (ne .chezmoi.os "linux") (not (stat "/usr/bin/fdfind")) }}
 .local/bin/fd

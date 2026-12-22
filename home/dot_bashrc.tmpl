@@ -1,19 +1,6 @@
 # Start chezmoi template - "dot_bashrc.tmpl"
 
-# Prefer the requested directory, even if it already appears later in PATH.
-path_prepend() {
-  local dir=$1 rest=${PATH:-} entry next=$1
-  [ -d "$dir" ] || return 0
-  if [[ -n $rest ]]; then
-    while :; do
-      entry=${rest%%:*}
-      [[ $entry == "$dir" ]] || next+=":$entry"
-      [[ $rest == *:* ]] || break
-      rest=${rest#*:}
-    done
-  fi
-  export PATH=$next
-}
+{{ template "path_prepend" . }}
 
 path_prepend "$HOME/.local/bin"
 export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"

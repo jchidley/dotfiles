@@ -11,7 +11,9 @@ WINAPP_UV="$(command -v uv)"
 export WINAPP_UV
 mkdir -p "$HOME/.config/winapp" "$work/bin"
 registry="$HOME/.config/winapp/apps.tsv"
-launcher="$repo/home/dot_local/bin/executable_winapp"
+launcher="$work/bin/winapp"
+ln -s "$repo/home/dot_local/lib" "$work/lib"
+chezmoi --source "$repo" execute-template --file "$repo/home/dot_local/bin/executable_winapp.tmpl" >"$launcher"
 
 # Conversion remains local to this disposable fixture; no Windows app is launched.
 cat >"$work/bin/wslpath" <<'WSLPATH'

@@ -18,6 +18,20 @@ BOOTSTRAP_OFFLINE=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 
 Updating a tool requires updating its version, URL, filename, and hash together and then passing the clean-room test. System packages come from the Debian sources configured on the target; the bootstrap does not silently rewrite those sources. They include `gh`, `git-delta`, Helix, Neovim, ripgrep, and `fd-find` because managed Git and agent workflows depend on their commands. Bootstrap verifies their Debian paths, exposes `fd` as a user-local link to Debian's `fdfind`, installs the locked standalone Herdr and `uv`/`uvx` releases, and records relevant versions.
 
+## Tool inventory and home links
+
+Run `uv run --no-project --offline scripts/bootstrap/check-tools.py` in a
+normal login shell on Debian, WSL or Windows. `tools.tsv` records the
+expected executable directories; a dash means that platform is not checked.
+The audit reports shadowed copies separately from missing or unexpected
+first matches. It checks Node's major version against the version lock.
+`check-linux.sh` checks the exact bootstrap versions independently of PATH.
+
+Bootstrap installs the tool binaries and checks out the repositories.
+A targeted symlink-only chezmoi apply provides fd, the workspace shortcut
+and AK links before credential setup. The full home apply and host
+integration remain separate.
+
 ## Development Node
 
 Use Node 26 LTS natively on each OS. Windows uses Scoop's `nodejs-lts`.

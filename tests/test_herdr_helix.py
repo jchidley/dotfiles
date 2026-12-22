@@ -20,13 +20,14 @@ from _helpers import (  # noqa: E402
     IS_LINUX,
     REPO_ROOT,
     load_lib,
+    rendered_launcher,
     resolve_uv,
     uv_env_overrides,
     write_executable,
 )
 
 hh = load_lib("herdr_helix")
-LAUNCHER = REPO_ROOT / "home" / "dot_local" / "bin" / "executable_herdr-helix"
+LAUNCHER = rendered_launcher("herdr-helix")
 
 
 class ParseArgsTests(unittest.TestCase):

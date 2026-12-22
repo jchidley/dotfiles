@@ -34,6 +34,24 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern, [string]$Message)
 
 try {
     $null = New-Item -ItemType Directory -Path $work
+    # A -File invocation should neither change directory nor initialize prompts.
+    $oldHome = $env:USERPROFILE
+    $oldLocal = $env:LOCALAPPDATA
+    $profilePath = Join-Path (Split-Path $modulePath) 'Microsoft.PowerShell_profile.ps1'
+    & {
+        $env:USERPROFILE = $work
+        $env:LOCALAPPDATA = $work
+        Push-Location $work
+        try {
+            . $profilePath
+            Assert-Equal (Get-Location).Path $work 'profile changed automation cwd'
+            Assert-True (-not (Test-Path "$work/pwsh-cache")) 'profile ran interactive generators'
+        } finally {
+            Pop-Location
+            $env:USERPROFILE = $oldHome
+            $env:LOCALAPPDATA = $oldLocal
+        }
+    }
     . $modulePath
 
     Assert-True (Test-AkInteractiveStartup @('pwsh.exe')) 'ordinary console rejected'

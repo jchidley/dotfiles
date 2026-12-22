@@ -1,0 +1,20 @@
+# Move an existing directory to the front once, retaining other PATH entries.
+path_prepend() {
+  [ -d "$1" ] || return 0
+  _path_rest=${PATH-}
+  _path_next=$1
+  if [ -n "$_path_rest" ]; then
+    while :; do
+      _path_entry=${_path_rest%%:*}
+      if [ "$_path_entry" != "$1" ]; then
+        _path_next=$_path_next:$_path_entry
+      fi
+      case $_path_rest in
+        *:*) _path_rest=${_path_rest#*:} ;;
+        *) break ;;
+      esac
+    done
+  fi
+  export PATH=$_path_next
+  unset _path_rest _path_next _path_entry
+}
