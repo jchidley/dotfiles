@@ -8,7 +8,7 @@ The script must run as the target Linux user, not root. It uses `sudo` only for 
 
 ## Reproducible inputs
 
-`bootstrap-versions.env` pins the exact x86-64 versions, URLs, and SHA-256 hashes of chezmoi, fnm, Node.js, McFly, Herdr, uv, and Pi. Downloads enter `~/.cache/dotfiles-bootstrap` only after hash verification and are moved into place atomically.
+`bootstrap-versions.env` pins the exact x86-64 versions, URLs, and SHA-256 hashes of chezmoi, Node.js, McFly, Herdr, uv, and Pi. Downloads enter `~/.cache/dotfiles-bootstrap` only after hash verification and are moved into place atomically.
 
 Normal mode downloads a missing or invalid cached artifact. Offline mode accepts verified cache hits only:
 
@@ -17,6 +17,20 @@ BOOTSTRAP_OFFLINE=1 bash scripts/bootstrap/debian-bootstrap-safe.sh
 ```
 
 Updating a tool requires updating its version, URL, filename, and hash together and then passing the clean-room test. System packages come from the Debian sources configured on the target; the bootstrap does not silently rewrite those sources. They include `gh`, `git-delta`, Helix, Neovim, ripgrep, and `fd-find` because managed Git and agent workflows depend on their commands. Bootstrap verifies their Debian paths, exposes `fd` as a user-local link to Debian's `fdfind`, installs the locked standalone Herdr and `uv`/`uvx` releases, and records relevant versions.
+
+## Development Node
+
+Use Node 26 LTS natively on each OS. Windows uses Scoop's `nodejs-lts`.
+On Debian/WSL, install or refresh just the pinned official runtime with:
+
+```bash
+BOOTSTRAP_MODE=node bash scripts/bootstrap/debian-bootstrap-safe.sh
+```
+
+`~/.local/bin/{node,npm,npx}` point through `~/.local/share/node/current`
+to `versions/v<version>`. To roll back, select a previous installed version
+with `ln -sfnT "$HOME/.local/share/node/versions/v<version>" "$HOME/.local/share/node/current"`.
+No shell version switcher is needed. Node 26 does not bundle Corepack.
 
 ## Managed Pi
 
@@ -28,8 +42,10 @@ Offline installation uses the bootstrap artifacts and npm's dependency cache.
 
 `~/.local/bin/pi` links to `~/.pi/agent/bin/pi`. The launcher uses a private
 Node runtime under `${XDG_DATA_HOME:-~/.local/share}/pi-node/current`.
-Bootstrap provisions it from the locked Node archive if absent. fnm manages
-development Node separately.
+Bootstrap provisions it from the locked Node archive if absent, independently of the
+development runtime. On Linux, Pi's Bash command prefix puts
+`~/.local/bin` first for development commands without changing the runtime
+used by the managed launcher and updater.
 
 To install or check just Pi on an existing Debian machine:
 

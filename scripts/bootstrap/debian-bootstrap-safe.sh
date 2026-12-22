@@ -43,14 +43,13 @@ source "$VERSION_LOCK"
 [[ $(id -u) == "$(stat -c %u "$HOME")" ]] || fail "HOME is not owned by the target user: $HOME"
 case "$(uname -m)" in x86_64|amd64) ;; *) fail "the current lock supports only x86-64" ;; esac
 
-if [[ "$BOOTSTRAP_DRY_RUN" != 1 && "${BOOTSTRAP_MODE,,}" != pi ]]; then
+if [[ "$BOOTSTRAP_DRY_RUN" != 1 && "${BOOTSTRAP_MODE,,}" != pi && "${BOOTSTRAP_MODE,,}" != node ]]; then
   expected_runtime="/run/user/$(id -u)"
   if [[ ! -d "$expected_runtime" ]]; then
     sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0700 "$expected_runtime"
   fi
   [[ -O "$expected_runtime" && -w "$expected_runtime" ]] || fail "runtime directory is not owned and writable by the target user: $expected_runtime"
   export XDG_RUNTIME_DIR="$expected_runtime"
-  install -d -m 0700 "$XDG_RUNTIME_DIR/fnm_multishells"
 fi
 
 fetch_locked() {
@@ -92,33 +91,37 @@ install_chezmoi() {
   marker chezmoi "$CHEZMOI_VERSION"
 }
 
-install_fnm_and_node() {
-  local fnm_archive node_archive tmp fnm_dir="$HOME/.local/share/fnm" fnm_bin node_dir
-  fnm_bin="$fnm_dir/fnm"
-  node_dir="$fnm_dir/node-versions/v$NODE_VERSION/installation"
-  fnm_archive=$(fetch_locked fnm "$FNM_FILE" "$FNM_URL" "$FNM_SHA256")
-  node_archive=$(fetch_locked node "$NODE_FILE" "$NODE_URL" "$NODE_SHA256")
-  if [[ "$BOOTSTRAP_DRY_RUN" == 1 ]]; then echo "DRY-RUN: install fnm $FNM_VERSION and Node v$NODE_VERSION"; return; fi
-  mkdir -p "$fnm_dir"
-  if [[ ! -x "$fnm_bin" || $($fnm_bin --version) != "fnm $FNM_VERSION" ]]; then
-    tmp=$(mktemp -d); trap 'rm -rf "${tmp:-}"' RETURN
-    unzip -q "$fnm_archive" -d "$tmp"
-    install -m 0755 "$tmp/fnm" "$fnm_bin"
-    trap - RETURN; rm -rf "$tmp"
+install_node() {
+  local base="$HOME/.local/share/node" bin="$HOME/.local/bin" archive stage tool
+  local target="$base/versions/v$NODE_VERSION"
+  archive=$(fetch_locked node "$NODE_FILE" "$NODE_URL" "$NODE_SHA256")
+  if [[ "$BOOTSTRAP_DRY_RUN" == 1 ]]; then echo "DRY-RUN: install Node v$NODE_VERSION"; return; fi
+  mkdir -p "$base/versions" "$bin"
+  for tool in node npm npx; do
+    if [[ -e "$bin/$tool" || -L "$bin/$tool" ]]; then
+      [[ $(readlink "$bin/$tool") == "$base/current/bin/$tool" ]] ||
+        fail "Unmanaged command at $bin/$tool"
+    fi
+  done
+  [[ ! -e "$base/current" || -L "$base/current" ]] || fail "Unmanaged $base/current"
+  stage=$(mktemp -d "$base/.stage.XXXXXX")
+  trap 'rm -rf "${stage:-}"' RETURN
+  if [[ ! -d "$target" ]]; then
+    tar -xJf "$archive" -C "$stage"
+    mv -Tn "$stage/${NODE_FILE%.tar.xz}" "$target"
   fi
-  if [[ ! -x "$node_dir/bin/node" || $("$node_dir/bin/node" --version) != "v$NODE_VERSION" ]]; then
-    rm -rf "$node_dir"
-    mkdir -p "$node_dir"
-    tar -xJf "$node_archive" --strip-components=1 -C "$node_dir"
-  fi
-  export PATH="$fnm_dir:$PATH"
-  eval "$("$fnm_bin" env --shell bash)"
-  "$fnm_bin" default "v$NODE_VERSION" >/dev/null
-  "$fnm_bin" use "v$NODE_VERSION" >/dev/null
-  [[ $(fnm --version) == "fnm $FNM_VERSION" ]] || fail "fnm version verification failed"
-  [[ $(node --version) == "v$NODE_VERSION" ]] || fail "Node version verification failed"
-  marker fnm "$FNM_VERSION"
-  marker node "$NODE_VERSION"
+  [[ $("$target/bin/node" --version) == "v$NODE_VERSION" ]] || fail "Node version verification failed"
+  for tool in npm npx; do
+    PATH="$target/bin:/usr/bin:/bin" "$target/bin/$tool" --version >/dev/null
+  done
+  ln -s "$target" "$stage/current"
+  mv -Tf "$stage/current" "$base/current"
+  trap - RETURN; rm -rf "$stage"
+  for tool in node npm npx; do
+    [[ -L "$bin/$tool" ]] || ln -s "$base/current/bin/$tool" "$bin/$tool"
+  done
+  export PATH="$bin:$PATH"
+  marker node "$(node --version)"
   marker npm "$(npm --version)"
 }
 
@@ -198,10 +201,11 @@ setup_ak() {
 }
 
 case "${BOOTSTRAP_MODE,,}" in
+  node) install_node; exit 0 ;;
   pi) install_pi; exit 0 ;;
   core) default_groups=foundation ;;
   full) default_groups=foundation,active,references,optional ;;
-  *) fail "invalid BOOTSTRAP_MODE: $BOOTSTRAP_MODE (expected core, full or pi)" ;;
+  *) fail "invalid BOOTSTRAP_MODE: $BOOTSTRAP_MODE (expected core, full, node or pi)" ;;
 esac
 BOOTSTRAP_GROUPS="${BOOTSTRAP_GROUPS:-$default_groups}"
 group_selected() { [[ ",${BOOTSTRAP_GROUPS}," == *",$1,"* ]]; }
@@ -221,7 +225,7 @@ fi
 run mkdir -p "$HOME/git" "$HOME/work" "$HOME/.local/bin" "$BOOTSTRAP_STATE_DIR"
 run ln -sfn /usr/bin/fdfind "$HOME/.local/bin/fd"
 install_chezmoi
-install_fnm_and_node
+install_node
 install_mcfly
 install_herdr
 install_uv
@@ -294,10 +298,10 @@ if [[ "$BOOTSTRAP_DRY_RUN" != 1 ]]; then
   jq -n \
     --arg createdUtc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --arg profile "$BOOTSTRAP_PROFILE" --arg groups "$BOOTSTRAP_GROUPS" \
-    --arg chezmoi "$("$HOME/.local/bin/chezmoi" --version)" --arg fnm "$(fnm --version)" \
+    --arg chezmoi "$("$HOME/.local/bin/chezmoi" --version)" \
     --arg node "$(node --version)" --arg npm "$(npm --version)" --arg pi "$(pi --version)" \
     --arg mcfly "$("$HOME/.local/bin/mcfly" --version)" --arg herdr "$("$HOME/.local/bin/herdr" --version)" --arg uv "$(uv --version)" --arg gh "$(gh --version | head -n 1)" --argjson repositories "$repositories" \
-    '{schema:1,createdUtc:$createdUtc,profile:$profile,groups:$groups,chezmoi:$chezmoi,fnm:$fnm,node:$node,npm:$npm,pi:$pi,mcfly:$mcfly,herdr:$herdr,uv:$uv,gh:$gh,repositories:$repositories,secrets:"not-copied"}' \
+    '{schema:1,createdUtc:$createdUtc,profile:$profile,groups:$groups,chezmoi:$chezmoi,node:$node,npm:$npm,pi:$pi,mcfly:$mcfly,herdr:$herdr,uv:$uv,gh:$gh,repositories:$repositories,secrets:"not-copied"}' \
     >"$BOOTSTRAP_STATE_DIR/installed-manifest.json"
   chmod 0600 "$BOOTSTRAP_STATE_DIR/installed-manifest.json"
   marker manifest "$BOOTSTRAP_STATE_DIR/installed-manifest.json"

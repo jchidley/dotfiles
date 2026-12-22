@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -41,6 +42,20 @@ class PiSettingsTests(unittest.TestCase):
                         if os_name == "windows"
                         else ["+codemode"],
                     )
+                    if os_name == "windows":
+                        self.assertNotIn("shellCommandPrefix", fresh)
+                    elif sys.platform.startswith("linux"):
+                        local = fixture.home / ".local" / "bin"
+                        private = fixture.home / ".local/share/pi-node/current/bin"
+                        for directory in (local, private):
+                            directory.mkdir(parents=True, exist_ok=True)
+                            (directory / "node").touch(mode=0o755)
+                        result = subprocess.run(
+                            ["bash", "-c", fresh["shellCommandPrefix"] + "\ncommand -v node"],
+                            env={"HOME": str(fixture.home), "PATH": f"{private}:/usr/bin:/bin"},
+                            capture_output=True, text=True, check=True,
+                        )
+                        self.assertEqual(result.stdout.strip(), str(local / "node"))
                     self.assertIs(fresh["compaction"]["enabled"], True)
                     self.assertEqual(fresh["theme"], "system")
                     self.assertIs(fresh["terminal"]["showTerminalProgress"], True)

@@ -79,7 +79,7 @@ pi_installer_main "$@"
 SH
   local offline=false
   if [[ "$BOOTSTRAP_OFFLINE" == 1 ]]; then offline=true; fi
-  env -i HOME="$HOME" PATH="$HOME/.local/bin:$pi_node_dir/current/bin:/usr/bin:/bin" \
+  env -i HOME="$HOME" PATH="$pi_node_dir/current/bin:$HOME/.local/bin:/usr/bin:/bin" \
     XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}" TMPDIR="$tmp" \
     PI_INSTALLER_API_BASE="$tmp" PI_CODING_AGENT_DIR="$pi_agent" npm_config_offline="$offline" \
     setsid --wait sh "$tmp/install.sh" </dev/null

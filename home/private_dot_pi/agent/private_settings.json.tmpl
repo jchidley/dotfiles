@@ -15,6 +15,9 @@
   "modelThinkingLevels": {
     "openai/gpt-6.3-astra": "medium"
   },
+{{- if eq .chezmoi.os "linux" }}
+  "shellCommandPrefix": "export PATH=\"$HOME/.local/bin:$PATH\"",
+{{- end }}
   "defaultTools": [
 {{- if eq .chezmoi.os "windows" }}
     "read",

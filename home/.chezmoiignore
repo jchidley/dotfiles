@@ -19,6 +19,7 @@ prn
 {{ if ne .chezmoi.os "linux" }}
 .bashrc
 .bashrc_custom
+.config/environment.d/10-local-bin.conf
 ./bash_shell_hints
 .tmux.conf
 .config/helix

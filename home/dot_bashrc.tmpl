@@ -15,6 +15,7 @@ path_prepend() {
   export PATH=$next
 }
 
+path_prepend "$HOME/.local/bin"
 export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
 {{ if eq .chezmoi.os "linux" }}

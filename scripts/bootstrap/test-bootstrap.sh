@@ -17,10 +17,11 @@ if command -v shellcheck >/dev/null 2>&1; then
 fi
 
 ! grep -q 'releases/latest' "$bootstrap"
-! grep -q 'fnm install --lts --use' "$bootstrap"
+if grep -qi fnm "$bootstrap" "$bash_custom" "$root/bootstrap-versions.env"; then
+  echo 'Development Node must not depend on fnm' >&2; exit 1
+fi
 ! grep -q 'git@github.com' "$bootstrap"
 ! grep -q 'mkdir -p .*HOME/tools' "$bootstrap"
-grep -q 'XDG_RUNTIME_DIR/fnm_multishells' "$bootstrap"
 if grep -q 'npm install -g' "$bootstrap" "$root/managed-pi.sh"; then
   echo 'Pi must not be installed globally' >&2; exit 1
 fi
@@ -61,7 +62,7 @@ first=$(run_clean_home 2>&1)
 second=$(run_clean_home 2>&1)
 for output in "$first" "$second"; do
   grep -q 'install chezmoi 2.69.4' <<<"$output"
-  grep -q 'install fnm 1.38.1 and Node v24.21.0' <<<"$output"
+  grep -q 'install Node v26.15.1' <<<"$output"
   grep -q 'ensure managed Pi 1.10.0 or newer' <<<"$output"
   grep -q 'install Herdr 0.9.5' <<<"$output"
   grep -q 'install uv 0.8.18' <<<"$output"
@@ -94,6 +95,30 @@ fi
 grep -Fq "incorrect link: $tmp/home/.local/bin/ak-git-credential" "$tmp/health.log"
 grep -Fq "Missing executable: $tmp/home/.local/bin/chezmoi" "$tmp/health.log"
 grep -Fq "Missing repository: jchidley/agent-skills" "$tmp/health.log"
+
+# Exercise the real offline installer in isolation, including reinstallation.
+(
+  export HOME="$tmp/node-home" BOOTSTRAP_CACHE="$tmp/cache" BOOTSTRAP_MODE=node BOOTSTRAP_OFFLINE=1
+  export BOOTSTRAP_VERSION_LOCK="$tmp/node.env" PATH=/usr/bin:/bin
+  mkdir -p "$HOME" "$BOOTSTRAP_CACHE" "$tmp/node-test/bin"
+  for tool in node npm npx; do
+    printf '#!/bin/sh\necho v26.0.0\n' >"$tmp/node-test/bin/$tool"
+    chmod +x "$tmp/node-test/bin/$tool"
+  done
+  archive="$BOOTSTRAP_CACHE/node-test.tar.xz"
+  tar -cJf "$archive" -C "$tmp" node-test
+  printf 'BOOTSTRAP_LOCK_SCHEMA=1\nNODE_VERSION=26.0.0\nNODE_FILE=node-test.tar.xz\nNODE_URL=offline\nNODE_SHA256=%s\n' \
+    "$(sha256sum "$archive" | cut -d' ' -f1)" >"$BOOTSTRAP_VERSION_LOCK"
+  bash "$bootstrap"
+  bash "$bootstrap"
+  for tool in node npm npx; do
+    [[ "$HOME/.local/bin/$tool" -ef "$HOME/.local/share/node/versions/v26.0.0/bin/$tool" ]]
+  done
+  rm "$HOME/.local/bin/npm"
+  touch "$HOME/.local/bin/npm"
+  if bash "$bootstrap" 2>/dev/null; then exit 1; fi
+  [[ ! -L "$HOME/.local/bin/npm" ]]
+)
 
 # Managed Pi can update itself. Verify compatibility without fnm, global npm,
 # any download cache, or access to the operator's installation.

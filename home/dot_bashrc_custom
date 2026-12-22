@@ -82,41 +82,6 @@ else
   fi
 fi
 
-if [ -n "$XDG_DATA_HOME" ] && [ -x "$XDG_DATA_HOME/fnm/fnm" ]; then
-  FNM_PATH="$XDG_DATA_HOME/fnm"
-elif [ -x "$HOME/.local/share/fnm/fnm" ]; then
-  FNM_PATH="$HOME/.local/share/fnm"
-elif [ -x "$HOME/.fnm/fnm" ]; then
-  FNM_PATH="$HOME/.fnm"
-else
-  FNM_PATH=""
-fi
-if [[ -n "$FNM_PATH" ]] &&
-    _fnm_env=$("$FNM_PATH/fnm" env --shell bash --version-file-strategy recursive); then
-  path_prepend "$FNM_PATH"
-  eval "$_fnm_env"
-  if [[ $- == *i* ]]; then
-    # Sync after cd, and before the next prompt if another tool (e.g. zoxide) changed PWD.
-    _fnm_sync_node() {
-      local previous_status=$?
-      if [[ ${_fnm_previous_dir-} != "$PWD" ]]; then
-        _fnm_previous_dir=$PWD
-        "$FNM_PATH/fnm" use --silent-if-unchanged || :
-      fi
-      return "$previous_status"
-    }
-    cd() {
-      builtin cd "$@" || return
-      _fnm_sync_node
-    }
-    _fnm_sync_node
-  fi
-fi
-unset _fnm_env
-
-# fnm can add a directory ahead of the user-local tools.
-path_prepend "$HOME/.local/bin"
-
 if command -v hx >/dev/null 2>&1; then
   export SUDO_EDITOR="hx"
   export VISUAL="hx"
@@ -137,20 +102,6 @@ if declare -F credential_login_visible >/dev/null && credential_login_visible &&
   eval "$(direnv hook bash)"
   unset DIRENV_WATCHES
   eval "$(direnv export bash)"
-fi
-
-# Run before direnv at the prompt, including after zoxide's builtin cd.
-if declare -F _fnm_sync_node >/dev/null; then
-  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-    _fnm_prompt_commands=()
-    for _fnm_prompt_command in "${PROMPT_COMMAND[@]}"; do
-      [[ $_fnm_prompt_command == _fnm_sync_node ]] || _fnm_prompt_commands+=("$_fnm_prompt_command")
-    done
-    PROMPT_COMMAND=(_fnm_sync_node "${_fnm_prompt_commands[@]}")
-    unset _fnm_prompt_commands _fnm_prompt_command
-  elif [[ ";${PROMPT_COMMAND:-};" != *";_fnm_sync_node;"* ]]; then
-    PROMPT_COMMAND="_fnm_sync_node${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-  fi
 fi
 
 # Zoxide checks the first PROMPT_COMMAND entry, including for Bash arrays.

@@ -5,7 +5,6 @@ root=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 # shellcheck source=bootstrap-versions.env
 source "$root/bootstrap-versions.env"
 bin="$HOME/.local/bin"
-fnm="$HOME/.local/share/fnm"
 failed=0
 issue() { printf '%s\n' "$*" >&2; failed=1; }
 
@@ -46,8 +45,12 @@ version() {
     fi
 }
 version "$bin/chezmoi" "$CHEZMOI_VERSION"
-version "$fnm/fnm" "$FNM_VERSION"
-version "$fnm/aliases/default/bin/node" "$NODE_VERSION"
+node_dir="$HOME/.local/share/node"
+link "$node_dir/current" "$node_dir/versions/v$NODE_VERSION"
+for tool in node npm npx; do
+    link "$bin/$tool" "$node_dir/current/bin/$tool"
+done
+version "$bin/node" "$NODE_VERSION"
 version "$bin/mcfly" "$MCFLY_VERSION"
 version "$bin/herdr" "$HERDR_VERSION"
 version "$bin/uv" "$UV_VERSION"
