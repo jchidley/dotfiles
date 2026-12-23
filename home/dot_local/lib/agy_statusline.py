@@ -22,6 +22,95 @@ _WINDOW_7D_RE = re.compile(r"7d|seven[_-]?day|week", re.IGNORECASE)
 _CLAUDE_HINT_RE = re.compile(r"claude|sonnet|opus|haiku", re.IGNORECASE)
 _CLAUDE_KEY_RE = re.compile(r"claude|sonnet|opus|haiku|anthropic", re.IGNORECASE)
 _GEMINI_KEY_RE = re.compile(r"gemini", re.IGNORECASE)
+_WIN_DRIVE_ABS_RE = re.compile(r"^[A-Za-z]:[\\/]")
+_WIN_DRIVE_ROOT_RE = re.compile(r"^[A-Za-z]:[\\/]+$")
+
+
+def _strip_trailing_seps(path: str) -> str:
+    if not path:
+        return ""
+    if set(path) == {"/"}:
+        return "/"
+    if _WIN_DRIVE_ROOT_RE.match(path):
+        return path[:3]
+    stripped = path.rstrip("/\\")
+    return stripped if stripped else path
+
+
+def _is_windows_path(path: str) -> bool:
+    return bool(_WIN_DRIVE_ABS_RE.match(path)) or path.startswith("\\\\")
+
+
+def _split_windows_path(path: str) -> tuple[str, list[str]]:
+    if path.startswith("\\\\"):
+        return ("\\\\", [p for p in re.split(r"[\\/]+", path[2:]) if p])
+    return (path[:2].casefold(), [p for p in re.split(r"[\\/]+", path[2:]) if p])
+
+
+def extract_workspace_dir(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    workspace = payload.get("workspace")
+    candidates = (
+        workspace.get("current_dir") if isinstance(workspace, dict) else None,
+        payload.get("cwd"),
+    )
+    for candidate in candidates:
+        if isinstance(candidate, str):
+            cleaned = candidate.replace("\r", "").replace("\n", "").strip()
+            if cleaned:
+                return cleaned
+    return None
+
+
+def format_directory(raw_path: Any, *, home: str | None = None) -> str | None:
+    if not isinstance(raw_path, str):
+        return None
+    text = raw_path.replace("\r", "").replace("\n", "").strip()
+    if not text:
+        return None
+    display_path = _strip_trailing_seps(text)
+    home_str = os.path.expanduser("~") if home is None else (home if isinstance(home, str) else "")
+    home_clean = _strip_trailing_seps(home_str.replace("\r", "").replace("\n", "").strip())
+    if not home_clean or home_clean == "~":
+        return display_path
+
+    if _is_windows_path(display_path) and _is_windows_path(home_clean):
+        path_prefix, path_parts = _split_windows_path(display_path)
+        home_prefix, home_parts = _split_windows_path(home_clean)
+        min_home_parts = 2 if home_prefix == "\\\\" else 1
+        if (
+            path_prefix == home_prefix
+            and len(home_parts) >= min_home_parts
+            and len(path_parts) >= len(home_parts)
+            and [p.casefold() for p in path_parts[: len(home_parts)]]
+            == [p.casefold() for p in home_parts]
+        ):
+            rel_parts = path_parts[len(home_parts) :]
+            if not rel_parts:
+                return "~"
+            sep = "\\" if "\\" in display_path else "/"
+            return f"~{sep}{sep.join(rel_parts)}"
+        return display_path
+
+    if (
+        display_path.startswith("/")
+        and home_clean.startswith("/")
+        and not display_path.startswith("//")
+        and not home_clean.startswith("//")
+    ):
+        home_parts = [p for p in home_clean.split("/") if p]
+        if not home_parts:
+            return display_path
+        path_parts = [p for p in display_path.split("/") if p]
+        if len(path_parts) >= len(home_parts) and path_parts[: len(home_parts)] == home_parts:
+            rel_parts = path_parts[len(home_parts) :]
+            if not rel_parts:
+                return "~"
+            return "~/" + "/".join(rel_parts)
+        return display_path
+
+    return display_path
 
 
 def _is_finite_number(value: Any) -> bool:
@@ -199,11 +288,14 @@ def format_status_line(
     *,
     now_ms: float | None = None,
     color: bool | None = None,
+    home: str | None = None,
 ) -> str:
     current_ms = time.time() * 1000.0 if now_ms is None else now_ms
     use_color = (not os.environ.get("NO_COLOR")) if color is None else color
 
     payload = data if isinstance(data, dict) else {}
+    dir_text = format_directory(extract_workspace_dir(payload), home=home)
+
     model_obj = payload.get("model") if isinstance(payload.get("model"), dict) else {}
     model = model_obj.get("display_name")
     if model is None:
@@ -232,14 +324,15 @@ def format_status_line(
     b7d = pick_bucket(payload, _WINDOW_7D_RE, model_hint)
 
     sep = f" {DIM}|{RESET} " if use_color else " | "
-    parts = [
-        model_text,
+    top_parts = [model_text, state_text]
+    if dir_text is not None:
+        top_parts.insert(0, dir_text)
+    bottom_parts = [
         ctx_text,
         format_quota("5h", b5h, now_ms=current_ms, color=use_color, show_reset=show_reset),
         format_quota("7d", b7d, now_ms=current_ms, color=use_color, show_reset=show_reset, show_weekly_pace=True),
-        state_text,
     ]
-    return sep.join(parts)
+    return f"{sep.join(top_parts)}\n{sep.join(bottom_parts)}"
 
 
 def main() -> int:

@@ -59,6 +59,7 @@ def _rand_json_value(rng: random.Random, depth: int = 0) -> object:
         "quotas", "gemini-5h", "gemini-7d", "claude-5h", "claude-7d",
         "remaining_fraction", "remaining_percentage", "remaining_percent",
         "used_fraction", "reset_in_seconds", "reset_time", "resets_at", "label",
+        "workspace", "current_dir", "project_dir", "cwd",
     ]
     return {rng.choice(keys): _rand_json_value(rng, depth + 1) for _ in range(rng.randint(0, 5))}
 
@@ -165,15 +166,84 @@ class StatusLinePropertyTests(unittest.TestCase):
         rng = random.Random(20261224)
         for _ in range(ITERATIONS):
             payload = _rand_json_value(rng)
-            line = agy_statusline.format_status_line(payload, now_ms=1_800_000_000_000.0, color=False)
-            self.assertNotIn("\x1b", line)
-            self.assertEqual(len(line.split(" | ")), 5)
+            output = agy_statusline.format_status_line(
+                payload,
+                now_ms=1_800_000_000_000.0,
+                color=False,
+                home="/home/jack",
+            )
+            self.assertNotIn("\x1b", output)
+            lines = output.split("\n")
+            self.assertEqual(len(lines), 2)
+            top_parts = lines[0].split(" | ")
+            bottom_parts = lines[1].split(" | ")
+            expected_top = 3 if agy_statusline.extract_workspace_dir(payload) is not None else 2
+            self.assertEqual(len(top_parts), expected_top)
+            self.assertEqual(len(bottom_parts), 3)
             if isinstance(payload, dict):
                 width = payload.get("terminal_width")
                 if isinstance(width, (int, float)) and not isinstance(width, bool) and width < 80:
-                    parts = line.split(" | ")
-                    self.assertNotIn("(", parts[2])
-                    self.assertNotIn("(", parts[3])
+                    self.assertNotIn("(", bottom_parts[1])
+                    self.assertNotIn("(", bottom_parts[2])
+
+    def test_directory_formatting_invariants(self) -> None:
+        rng = random.Random(20261232)
+        seg_alphabet = string.ascii_letters + string.digits + "_-."
+        for _ in range(ITERATIONS):
+            is_win = rng.choice((False, True))
+            if is_win:
+                home = rng.choice((r"C:\Users\jack", r"C:\Users\Jack", r"\\wsl.localhost\Ubuntu\home\jack"))
+                sep = rng.choice(("\\", "/"))
+                base_choice = rng.choice(("exact", "under", "sibling", "other"))
+                if base_choice == "exact":
+                    raw = home
+                elif base_choice == "under":
+                    raw_home = home.swapcase() if (home[0].isalpha() and rng.choice((False, True))) else home
+                    extra = ["".join(rng.choice(seg_alphabet) for _ in range(rng.randint(1, 6))) for _ in range(rng.randint(1, 3))]
+                    raw = raw_home + sep + sep.join(extra)
+                elif base_choice == "sibling":
+                    raw = home + "son" + sep + "repo"
+                else:
+                    raw = r"D:\work" + sep + "repo"
+                if rng.choice((False, True)):
+                    raw += sep * rng.randint(1, 2)
+            else:
+                home = "/home/jack"
+                base_choice = rng.choice(("exact", "under", "sibling", "other"))
+                if base_choice == "exact":
+                    raw = home
+                elif base_choice == "under":
+                    extra = ["".join(rng.choice(seg_alphabet) for _ in range(rng.randint(1, 6))) for _ in range(rng.randint(1, 3))]
+                    raw = home + "/" + "/".join(extra)
+                elif base_choice == "sibling":
+                    raw = home + "son/repo"
+                else:
+                    raw = rng.choice(("/", "/tmp/work", "/opt/tools/app"))
+                if rng.choice((False, True)):
+                    raw += "/" * rng.randint(1, 2)
+
+            if rng.choice((False, True)) and len(raw) > 2:
+                pos = rng.randint(1, len(raw) - 1)
+                raw = raw[:pos] + rng.choice(("\r", "\n")) + raw[pos:]
+
+            out = agy_statusline.format_directory(raw, home=home)
+            self.assertIsNotNone(out)
+            assert out is not None
+            self.assertNotIn("\n", out)
+            self.assertNotIn("\r", out)
+            self.assertEqual(agy_statusline.format_directory(out, home=home), out)
+            if out.startswith("~"):
+                self.assertTrue(out == "~" or out[1] in ("/", "\\"), f"unexpected tilde prefix: {out!r}")
+
+            base_payload = {
+                "workspace": {"current_dir": raw},
+                "model": {"display_name": "Gemini"},
+                "agent_state": "working",
+                "quota": {"gemini-5h": {"remaining_fraction": 0.5, "reset_in_seconds": 600}},
+            }
+            narrow = agy_statusline.format_status_line({**base_payload, "terminal_width": 60}, home=home, color=False)
+            wide = agy_statusline.format_status_line({**base_payload, "terminal_width": 120}, home=home, color=False)
+            self.assertEqual(narrow.split("\n")[0], wide.split("\n")[0])
 
 
 class WinappPropertyTests(unittest.TestCase):

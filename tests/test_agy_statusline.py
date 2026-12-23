@@ -53,7 +53,10 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(line, "Gemini 4 Neon (High) | ctx 18% | 5h 82% (1h30m) | 7d 64% (2d1h, 7%/d vs 31%/d) | thinking")
+        self.assertEqual(
+            line,
+            "Gemini 4 Neon (High) | thinking\nctx 18% | 5h 82% (1h30m) | 7d 64% (2d1h, 7%/d vs 31%/d)",
+        )
 
     def test_model_family_selection(self) -> None:
         line = sl.format_status_line(
@@ -70,7 +73,10 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(line, "Claude Sonnet 4.6 | ctx 42% | 5h 50% (30m) | 7d 25% (3d0h, 19%/d vs 8%/d) | running")
+        self.assertEqual(
+            line,
+            "Claude Sonnet 4.6 | running\nctx 42% | 5h 50% (30m) | 7d 25% (3d0h, 19%/d vs 8%/d)",
+        )
 
     def test_rate_limits_schema(self) -> None:
         now_ms = datetime(2026, 12, 9, 10, 0, 0, tzinfo=timezone.utc).timestamp() * 1000.0
@@ -91,7 +97,10 @@ class FormatStatusLineTests(unittest.TestCase):
             now_ms=now_ms,
             color=False,
         )
-        self.assertEqual(line, "Gemini 4 Flash | ctx 5% | 5h 80% (1h15m) | 7d 30% (1d1h, 12%/d vs 29%/d) | idle")
+        self.assertEqual(
+            line,
+            "Gemini 4 Flash | idle\nctx 5% | 5h 80% (1h15m) | 7d 30% (1d1h, 12%/d vs 29%/d)",
+        )
 
     def test_ansi_colors_and_narrow_width(self) -> None:
         colored = sl.format_status_line(
@@ -121,7 +130,7 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(narrow, "Gemini | ctx 92% | 5h 25% | 7d 8% | idle")
+        self.assertEqual(narrow, "Gemini | idle\nctx 92% | 5h 25% | 7d 8%")
 
     def test_weekly_pace_and_boundaries(self) -> None:
         line = sl.format_status_line(
@@ -136,7 +145,10 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(line, "Orchestrator (Neon) | ctx 34% | 5h 49% (2h59m) | 7d 78% (6d4h, 27%/d vs 13%/d) | idle")
+        self.assertEqual(
+            line,
+            "Orchestrator (Neon) | idle\nctx 34% | 5h 49% (2h59m) | 7d 78% (6d4h, 27%/d vs 13%/d)",
+        )
 
         early = sl.format_status_line(
             {
@@ -145,7 +157,7 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(early, "Gemini | ctx -- | 5h -- | 7d 99% (6d23h) | idle")
+        self.assertEqual(early, "Gemini | idle\nctx -- | 5h -- | 7d 99% (6d23h)")
 
         near_reset = sl.format_status_line(
             {
@@ -154,7 +166,7 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(near_reset, "Gemini | ctx -- | 5h -- | 7d 10% (3h0m) | idle")
+        self.assertEqual(near_reset, "Gemini | idle\nctx -- | 5h -- | 7d 10% (3h0m)")
 
     def test_booleans_are_not_treated_as_numbers(self) -> None:
         line = sl.format_status_line(
@@ -164,7 +176,87 @@ class FormatStatusLineTests(unittest.TestCase):
             },
             color=False,
         )
-        self.assertEqual(line, "unknown | ctx -- | 5h -- | 7d -- | idle")
+        self.assertEqual(line, "unknown | idle\nctx -- | 5h -- | 7d --")
+
+    def test_workspace_directory_precedence_and_fallback(self) -> None:
+        line = sl.format_status_line(
+            {
+                "model": {"display_name": "Orchestrator (Neon)"},
+                "agent_state": "working",
+                "workspace": {"current_dir": "/home/jack/git/energy-hub"},
+                "cwd": "/tmp/other",
+            },
+            color=False,
+            home="/home/jack",
+        )
+        self.assertEqual(line, "~/git/energy-hub | Orchestrator (Neon) | working\nctx -- | 5h -- | 7d --")
+
+        for bad_workspace in (
+            None,
+            "not-a-dict",
+            {},
+            {"current_dir": None},
+            {"current_dir": ""},
+            {"current_dir": "   \r\n  "},
+            {"current_dir": 123},
+            {"current_dir": True},
+        ):
+            with self.subTest(workspace=bad_workspace):
+                payload = {"model": {"display_name": "Gemini"}, "cwd": "/home/jack/git/fallback"}
+                if bad_workspace is not None:
+                    payload["workspace"] = bad_workspace
+                out = sl.format_status_line(payload, color=False, home="/home/jack")
+                self.assertEqual(out, "~/git/fallback | Gemini | idle\nctx -- | 5h -- | 7d --")
+
+    def test_format_directory_posix_and_windows_cases(self) -> None:
+        cases = [
+            ("/home/jack/git/energy-hub", "/home/jack", "~/git/energy-hub"),
+            ("/home/jack/git/energy-hub/", "/home/jack", "~/git/energy-hub"),
+            ("/home/jack", "/home/jack", "~"),
+            ("/home/jack/", "/home/jack", "~"),
+            ("/tmp/work", "/home/jack", "/tmp/work"),
+            ("/", "/home/jack", "/"),
+            ("/home/jackson/git/repo", "/home/jack", "/home/jackson/git/repo"),
+            ("/Home/Jack/git", "/home/jack", "/Home/Jack/git"),
+            ("/etc", "/", "/etc"),
+            (r"C:\Users\jack\git\energy-hub", r"C:\Users\jack", r"~\git\energy-hub"),
+            (r"C:\Users\jack", r"C:\Users\jack", "~"),
+            ("C:\\Users\\jack\\", r"C:\Users\jack", "~"),
+            (r"c:\users\jack\git\Energy-Hub", r"C:\Users\Jack", r"~\git\Energy-Hub"),
+            ("C:/Users/jack/git/energy-hub", r"C:\Users\jack", "~/git/energy-hub"),
+            (r"C:\Users\jackson\git\repo", r"C:\Users\jack", r"C:\Users\jackson\git\repo"),
+            (r"D:\work\repo", r"C:\Users\jack", r"D:\work\repo"),
+            ("C:\\", r"C:\Users\jack", "C:\\"),
+            (r"C:\Windows", "C:\\", r"C:\Windows"),
+            (
+                r"\\wsl.localhost\Ubuntu\home\jack\git",
+                r"\\wsl.localhost\Ubuntu\home\jack",
+                r"~\git",
+            ),
+            (r"\\server\share\dir", r"\\server", r"\\server\share\dir"),
+        ]
+        for raw, home, expected in cases:
+            with self.subTest(raw=raw, home=home):
+                self.assertEqual(sl.format_directory(raw, home=home), expected)
+
+    def test_narrow_width_keeps_directory_and_sanitizes_newlines(self) -> None:
+        narrow = sl.format_status_line(
+            {
+                "model": {"display_name": "Gemini"},
+                "agent_state": "working",
+                "terminal_width": 60,
+                "workspace": {"current_dir": "/home/jack/git/\nenergy-hub\r"},
+                "context_window": {"used_percentage": 40},
+                "quota": {
+                    "gemini-5h": {"remaining_fraction": 0.5, "reset_in_seconds": 600},
+                    "gemini-7d": {"remaining_fraction": 0.5, "reset_in_seconds": 86400},
+                },
+            },
+            color=False,
+            home="/home/jack",
+        )
+        self.assertEqual(narrow, "~/git/energy-hub | Gemini | working\nctx 40% | 5h 50% | 7d 50%")
+        self.assertEqual(len(narrow.split("\n")), 2)
 
 
 class AgyStatusLineConfigAndCliTests(unittest.TestCase):
@@ -369,7 +461,33 @@ class AgyStatusLineConfigAndCliTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual(res.stdout.strip(), "unknown | ctx -- | 5h -- | 7d -- | idle")
+                self.assertEqual(res.stdout.rstrip("\r\n"), "unknown | idle\nctx -- | 5h -- | 7d --")
+
+    def test_cli_renders_two_lines_with_shortened_workspace_dir(self) -> None:
+        uv_bin = resolve_uv()
+        payload = json.dumps(
+            {
+                "workspace": {"current_dir": str(Path.home() / "git" / "energy-hub")},
+                "model": {"display_name": "Orchestrator (Neon)"},
+                "agent_state": "working",
+                "context_window": {"used_percentage": 22},
+            }
+        )
+        res = subprocess.run(
+            [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, "NO_COLOR": "1"},
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        expected_dir = f"~{os.sep}git{os.sep}energy-hub"
+        self.assertEqual(
+            res.stdout.rstrip("\r\n"),
+            f"{expected_dir} | Orchestrator (Neon) | working\nctx 22% | 5h -- | 7d --",
+        )
 
 
 if __name__ == "__main__":
