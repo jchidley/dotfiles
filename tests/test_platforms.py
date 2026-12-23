@@ -20,6 +20,7 @@ class PlatformTests(unittest.TestCase):
                 result = f.chezmoi(["managed"], kernel_release=kernel)
                 paths = set(result.stdout.replace("\\", "/").splitlines())
                 for path in (".profile", ".config/direnv", ".config/environment.d",
+                             ".config/systemd/user/ssh-agent.socket",
                              ".local/lib/credential-login.sh", ".local/bin/pimin"):
                     self.assertEqual(path in paths, system == "linux", path)
                 for path in (".local/bin/winapp", ".local/lib/winapp.py"):
@@ -46,3 +47,11 @@ class PlatformTests(unittest.TestCase):
                     self.assertEqual(entries[0], str(local))
                     self.assertEqual(entries.count(str(local)), 1)
                     self.assertEqual(entries.count(str(f.home / "bin")), int(startup == ".profile"))
+
+    @unittest.skipUnless(IS_LINUX, "Linux systemd user mask")
+    def test_ssh_agent_socket_masked(self):
+        with ChezmoiFixture("linux") as f:
+            socket_path = f.home / ".config/systemd/user/ssh-agent.socket"
+            f.chezmoi(["apply", "--exclude=scripts", "--parent-dirs", socket_path])
+            self.assertTrue(socket_path.is_symlink())
+            self.assertEqual(os.readlink(socket_path), "/dev/null")

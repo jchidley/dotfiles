@@ -52,6 +52,7 @@ checks the executable and creates a missing link before installing Git config.
 - `scripts/configure-windows-terminal.ps1` manages the configured Debian WSL distro's explicit login-Bash launch without imposing Bash on other distros such as Alpine.
 - `home/dot_local/lib/credential-login.sh` owns prompt eligibility, serialization and the fixed deadline.
 - `home/dot_local/lib/credential-agent.sh` owns the persistent OpenSSH agent and key loading.
+- `home/dot_config/systemd/user/symlink_ssh-agent.socket` masks Debian's user `ssh-agent.socket` so `credential-agent.sh` owns the sole OpenSSH agent on Linux/WSL.
 - `home/dot_local/bin/executable_gh` wraps `/usr/bin/gh` on Linux/WSL to supply `GITHUB_TOKEN` on demand from cached-only AK.
 - `home/dot_gitconfig.tmpl` configures Git Credential Manager on Windows and `[credential] interactive = never` plus `ak-git-credential` for `github.com` and `gist.github.com` on Linux.
 - AK's `bin/ak-git-credential` supplies cached-only GitHub HTTPS credentials to Git and emits `quit=1` when locked or disabled.

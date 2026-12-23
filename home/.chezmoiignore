@@ -21,6 +21,7 @@ prn
 .bashrc_custom
 .profile
 .config/environment.d
+.config/systemd
 ./bash_shell_hints
 .tmux.conf
 .config/helix
