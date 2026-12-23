@@ -5,6 +5,8 @@ function Test-AkInteractiveStartup([string[]]$Arguments) {
     foreach ($arg in $Arguments) {
         if ($arg -match '^-(NonI\w*|File|f|EncodedCommand|e|ec|enc)$') { return $false }
         if ($arg -match '^-(Command|c)$') { return $noExit }
+        # A positional script implies -File. Stop before parsing its arguments.
+        if ($arg -match '\.ps1$') { return $false }
         if ($arg -match '^-(NoExit|noe)$') { $noExit = $true }
     }
     return $true

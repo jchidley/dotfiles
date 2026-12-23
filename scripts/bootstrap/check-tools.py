@@ -26,7 +26,8 @@ def candidates(command, directories):
 
 def main():
     platform = "windows" if WINDOWS else "debian"
-    directories = [Path(p) for p in os.get_exec_path() if p]
+    # Empty Unix PATH entries search the current directory in place.
+    directories = [Path(p) if p else Path.cwd() for p in os.get_exec_path() if p or not WINDOWS]
     failed = False
     with (ROOT / "tools.tsv").open(encoding="utf-8") as stream:
         for row in csv.DictReader(stream, delimiter="\t"):
@@ -35,12 +36,13 @@ def main():
                 continue
             expected = Path(os.path.expandvars(source)).expanduser()
             paths = list(candidates(command, directories))
-            if not paths or not paths[0].parent.match(str(expected)):
+            matched = bool(paths) and paths[0].parent.match(str(expected))
+            if not matched:
                 print(f"DRIFT {command}: {paths[0] if paths else 'missing'}; expected {expected}")
                 failed = True
-                continue
-            print(f"{command}: {paths[0]}")
-            if command == "node":
+            else:
+                print(f"{command}: {paths[0]}")
+            if matched and command == "node":
                 lock = (ROOT / "bootstrap-versions.env").read_text(encoding="utf-8")
                 major = next(line.split("=")[1].split(".")[0] for line in lock.splitlines()
                              if line.startswith("NODE_VERSION="))

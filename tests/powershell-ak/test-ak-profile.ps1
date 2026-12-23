@@ -57,6 +57,9 @@ try {
     Assert-True (Test-AkInteractiveStartup @('pwsh.exe')) 'ordinary console rejected'
     Assert-True (Test-AkInteractiveStartup @('pwsh.exe', '-NoExit', '-Command', 'setup', '-File')) 'Herdr pane rejected'
     Assert-True (Test-AkInteractiveStartup @('pwsh.exe', '-noe', '-c', 'setup')) 'abbreviated Herdr launch rejected'
+    Assert-True (-not (Test-AkInteractiveStartup @('pwsh.exe', '.\task.ps1'))) 'implicit script accepted'
+    Assert-True (-not (Test-AkInteractiveStartup @('pwsh.exe', '-NoLogo', 'C:\My Scripts\Task.PS1', '-NoExit'))) 'script arguments affected startup'
+    Assert-True (Test-AkInteractiveStartup @('pwsh.exe', '-NoExit', '-Command', '.\setup.ps1')) 'interactive setup script rejected'
     foreach ($flag in '-NonInteractive', '-File', '-f', '-EncodedCommand', '-ec', '-Command', '-c') {
         Assert-True (-not (Test-AkInteractiveStartup @('pwsh.exe', $flag, '-NoExit'))) "automation accepted: $flag"
     }
