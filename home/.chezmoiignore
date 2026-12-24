@@ -50,6 +50,7 @@ git/dotfiles
 {{ if not (and (eq .chezmoi.os "linux") (contains "microsoft" (lower (get $kernel "osrelease")))) }}
 .local/bin/winapp
 .local/lib/winapp.py
+.config/environment.d/20-wsl-interop.conf
 {{ end }}
 {{ if or (ne .chezmoi.os "linux") (not (stat "/usr/bin/fdfind")) }}
 .local/bin/fd

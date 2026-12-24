@@ -23,7 +23,11 @@ class PlatformTests(unittest.TestCase):
                              ".config/systemd/user/ssh-agent.socket",
                              ".local/lib/credential-login.sh", ".local/bin/pimin"):
                     self.assertEqual(path in paths, system == "linux", path)
-                for path in (".local/bin/winapp", ".local/lib/winapp.py"):
+                for path in (
+                    ".local/bin/winapp",
+                    ".local/lib/winapp.py",
+                    ".config/environment.d/20-wsl-interop.conf",
+                ):
                     self.assertEqual(path in paths, wsl, path)
                 self.assertEqual(".local/bin/pimin.ps1" in paths, system == "windows")
                 for name in ("mcfly-import", "mcfly-export"):
@@ -55,3 +59,59 @@ class PlatformTests(unittest.TestCase):
             f.chezmoi(["apply", "--exclude=scripts", "--parent-dirs", socket_path])
             self.assertTrue(socket_path.is_symlink())
             self.assertEqual(os.readlink(socket_path), "/dev/null")
+
+    @unittest.skipUnless(IS_LINUX, "Linux systemd environment.d")
+    def test_wsl_interop_environment_d(self):
+        generator = Path(
+            "/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator"
+        )
+        with ChezmoiFixture("linux") as f:
+            local_bin_conf = f.home / ".config/environment.d/10-local-bin.conf"
+            wsl_conf = f.home / ".config/environment.d/20-wsl-interop.conf"
+            f.chezmoi(
+                ["apply", "--exclude=scripts", "--parent-dirs", local_bin_conf, wsl_conf],
+                kernel_release="6.18.0-microsoft-standard-WSL2",
+            )
+            rendered = wsl_conf.read_text(encoding="utf-8")
+            self.assertIn("WSL_INTEROP=${WSL_INTEROP:-/run/WSL/1_interop}", rendered)
+            if not generator.exists():
+                return
+
+            def run_generator(extra_env: dict[str, str]) -> dict[str, str]:
+                env = {
+                    "HOME": str(f.home),
+                    "PATH": "/usr/local/bin:/usr/bin",
+                    "XDG_CONFIG_HOME": str(f.home / ".config"),
+                    **extra_env,
+                }
+                result = subprocess.run(
+                    [str(generator)],
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
+                parsed: dict[str, str] = {}
+                for line in result.stdout.splitlines():
+                    if "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    if len(val) >= 2 and val[0] == val[-1] == '"':
+                        val = val[1:-1]
+                    parsed[key] = val
+                return parsed
+
+            fresh = run_generator({})
+            self.assertEqual(fresh["WSL_INTEROP"], "/run/WSL/1_interop")
+            self.assertTrue(
+                fresh["PATH"].startswith(f"{f.home}/.local/bin:/usr/local/bin:/usr/bin"),
+                fresh["PATH"],
+            )
+            if Path("/mnt/c/Windows/System32").is_dir():
+                self.assertIn("/mnt/c/Windows/System32", fresh["PATH"].split(":"))
+
+            preserved = run_generator(
+                {"WSL_INTEROP": "/run/WSL/999_interop", "WSL_DISTRO_NAME": "CustomDistro"}
+            )
+            self.assertEqual(preserved["WSL_INTEROP"], "/run/WSL/999_interop")
+            self.assertEqual(preserved["WSL_DISTRO_NAME"], "CustomDistro")
