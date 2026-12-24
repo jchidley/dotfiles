@@ -1,3 +1,65 @@
+{{- $wslConf := default "/etc/wsl.conf" (env "DOTFILES_WSL_CONF") -}}
+{{- $interopState := trim (output "sh" "-c" `
+file=$1
+if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+  printf 'enabled=true\nappendWindowsPath=true\n'
+  exit 0
+fi
+if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+  printf 'Error: cannot read WSL configuration: %s\n' "$file" >&2
+  exit 2
+fi
+awk '
+  function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
+  function invalid(message) {
+    print "Error: " message " in " FILENAME > "/dev/stderr"
+    bad = 1
+  }
+  BEGIN { enabled = "true"; path = "true" }
+  {
+    line = trim($0)
+    if (line == "" || line ~ /^[#;]/) next
+    sub(/[ \t]*[#;].*$/, "", line)
+    line = trim(line)
+    if (line ~ /^\[/) {
+      if (line !~ /^\[[^][]+\]$/) {
+        invalid("malformed section")
+        section = ""
+        next
+      }
+      section = tolower(trim(substr(line, 2, length(line) - 2)))
+      if (section == "interop" && ++sections > 1)
+        invalid("duplicate [interop] sections")
+      next
+    }
+    if (section != "interop") next
+    equal = index(line, "=")
+    key = tolower(trim(equal ? substr(line, 1, equal - 1) : line))
+    if (!equal) sub(/[ \t].*$/, "", key)
+    if (key != "enabled" && key != "appendwindowspath") next
+    value = tolower(trim(substr(line, equal + 1)))
+    if (++seen[key] > 1) invalid("duplicate interop key " key)
+    if (!equal || (value != "true" && value != "false"))
+      invalid("invalid interop boolean " key)
+    if (key == "enabled") enabled = value
+    else path = value
+  }
+  END {
+    if (bad) exit 2
+    print "enabled=" enabled
+    print "appendWindowsPath=" path
+  }
+' "$file"
+` "--" $wslConf) -}}
+{{- $interopEnabled := false -}}
+{{- $appendWinPath := false -}}
+{{- range (splitList "\n" $interopState) -}}
+{{-   if eq . "enabled=true" }}{{ $interopEnabled = true }}{{ end -}}
+{{-   if eq . "appendWindowsPath=true" }}{{ $appendWinPath = true }}{{ end -}}
+{{- end -}}
+{{- if not $interopEnabled -}}
+# WSL interop disabled in {{ $wslConf }} (managed by chezmoi).
+{{ else -}}
 {{- $distro := env "WSL_DISTRO_NAME" -}}
 {{- if and (not $distro) (lookPath "wslpath") -}}
 {{-   $root := trim (output "wslpath" "-w" "/") -}}
@@ -6,25 +68,27 @@
 {{-     $distro = index $parts 1 -}}
 {{-   end -}}
 {{- end -}}
-{{- $rawWinPaths := trim (output "sh" "-c" `
+{{- $winPaths := list -}}
+{{- if $appendWinPath -}}
+{{-   $rawWinPaths := trim (output "sh" "-c" `
 for d in "/mnt/c/Program Files/PowerShell/7"; do
   [ -x "$d/pwsh.exe" ] && printf '%s\n' "$d"
 done
 for d in /mnt/c/Users/*; do
   [ -d "$d" ] && [ ! -L "$d" ] && [ -x "$d/AppData/Local/Microsoft/WindowsApps/pwsh.exe" ] && printf '%s\n' "$d/AppData/Local/Microsoft/WindowsApps"
 done
-for d in "/mnt/c/Program Files/WSL" "/mnt/c/Windows/System32" "/mnt/c/Windows" "/mnt/c/Windows/System32/Wbem"; do
+for d in "/mnt/c/Windows/System32" "/mnt/c/Windows"; do
   [ -d "$d" ] && printf '%s\n' "$d"
 done
 exit 0
 `) -}}
-{{- $winPaths := list -}}
-{{- range (splitList "\n" $rawWinPaths) -}}
-{{-   if and . (regexMatch "^[A-Za-z0-9/ ._+-]+$" .) -}}
-{{-     $winPaths = append $winPaths . -}}
+{{-   range (splitList "\n" $rawWinPaths) -}}
+{{-     if and . (regexMatch "^[A-Za-z0-9/ ._+-]+$" .) -}}
+{{-       $winPaths = append $winPaths . -}}
+{{-     end -}}
 {{-   end -}}
+{{-   $winPaths = uniq $winPaths -}}
 {{- end -}}
-{{- $winPaths = uniq $winPaths -}}
 # WSL interop for systemd --user services (managed by chezmoi).
 WSL_INTEROP=${WSL_INTEROP:-/run/WSL/1_interop}
 {{- if and $distro (regexMatch "^[A-Za-z0-9._-]+$" $distro) }}
@@ -33,3 +97,4 @@ WSL_DISTRO_NAME=${WSL_DISTRO_NAME:-{{ $distro }}}
 {{- if $winPaths }}
 PATH="${PATH:+${PATH}:}{{ join ":" $winPaths }}"
 {{- end }}
+{{ end -}}
