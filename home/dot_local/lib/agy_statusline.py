@@ -2,20 +2,39 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 import os
+from pathlib import Path
 import re
+import shutil
+import socket
+import subprocess
 import sys
+import tempfile
 import time
-from typing import Any
+from typing import Any, Callable, Literal, Sequence
+
+from _win_exec import resolve_windows_command
 
 RESET = "\x1b[0m"
 DIM = "\x1b[2m"
 YELLOW = "\x1b[33m"
 RED = "\x1b[31m"
 WEEK_SECS = 7 * 86400
+
+HERDR_SOURCE = "herdr:antigravity_cli"
+HERDR_AGENT = "agy"
+HERDR_REPORT_TTL_SECS = 10.0
+HERDR_SOCKET_TIMEOUT_SECS = 0.5
+HERDR_CLI_TIMEOUT_SECS = 1.0
+HERDR_MAX_RESPONSE_BYTES = 65536
+
+ReportStatus = Literal["skipped", "deduplicated", "reported"]
 
 _WINDOW_5H_RE = re.compile(r"5h|five[_-]?hour", re.IGNORECASE)
 _WINDOW_7D_RE = re.compile(r"7d|seven[_-]?day|week", re.IGNORECASE)
@@ -335,7 +354,464 @@ def format_status_line(
     return f"{sep.join(top_parts)}\n{sep.join(bottom_parts)}"
 
 
+class HerdrReportError(RuntimeError):
+    """Raised when reporting an agy session to Herdr fails operationally."""
+
+
+def _require_nonempty_stripped(name: str, value: Any) -> str:
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(f"{name} must be a non-empty stripped string")
+    return value
+
+
+def _require_seq(seq: Any) -> int:
+    if not isinstance(seq, int) or isinstance(seq, bool) or seq < 0:
+        raise ValueError("seq must be a non-negative integer")
+    return seq
+
+
+def _require_finite_float(name: str, value: Any) -> float:
+    if not _is_finite_number(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
+
+
+@dataclass(frozen=True)
+class HerdrSessionReport:
+    endpoint: str
+    pane_id: str
+    session_id: str
+    transcript_path: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_nonempty_stripped("endpoint", self.endpoint)
+        _require_nonempty_stripped("pane_id", self.pane_id)
+        _require_nonempty_stripped("session_id", self.session_id)
+        if self.transcript_path is not None:
+            _require_nonempty_stripped("transcript_path", self.transcript_path)
+
+
+@dataclass(frozen=True)
+class HerdrCacheEntry:
+    endpoint: str
+    pane_id: str
+    session_id: str
+    transcript_path: str | None
+    reported_at: float
+
+    def __post_init__(self) -> None:
+        _require_nonempty_stripped("endpoint", self.endpoint)
+        _require_nonempty_stripped("pane_id", self.pane_id)
+        _require_nonempty_stripped("session_id", self.session_id)
+        if self.transcript_path is not None:
+            _require_nonempty_stripped("transcript_path", self.transcript_path)
+        _require_finite_float("reported_at", self.reported_at)
+
+
+@dataclass(frozen=True)
+class UnixSocketTransport:
+    socket_path: str
+
+    def __post_init__(self) -> None:
+        _require_nonempty_stripped("socket_path", self.socket_path)
+
+
+@dataclass(frozen=True)
+class CliTransport:
+    command: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.command, tuple) or not self.command:
+            raise ValueError("command must be a non-empty tuple of strings")
+        for part in self.command:
+            _require_nonempty_stripped("command element", part)
+
+
+HerdrTransport = UnixSocketTransport | CliTransport
+
+
+def _nonempty_str(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned if cleaned else None
+
+
+def parse_herdr_session_report(payload: Any, env: Mapping[str, str]) -> HerdrSessionReport | None:
+    if env.get("HERDR_ENV") != "1" or not isinstance(payload, dict):
+        return None
+    pane_id = _nonempty_str(env.get("HERDR_PANE_ID"))
+    endpoint = _nonempty_str(env.get("HERDR_SOCKET_PATH"))
+    session_id = _nonempty_str(payload.get("conversation_id")) or _nonempty_str(payload.get("session_id"))
+    if pane_id is None or endpoint is None or session_id is None:
+        return None
+    transcript_path = _nonempty_str(payload.get("transcript_path"))
+    return HerdrSessionReport(
+        endpoint=endpoint,
+        pane_id=pane_id,
+        session_id=session_id,
+        transcript_path=transcript_path,
+    )
+
+
+def build_herdr_rpc_request(report: HerdrSessionReport, *, seq: int) -> dict[str, Any]:
+    report_seq = _require_seq(seq)
+    params: dict[str, Any] = {
+        "pane_id": report.pane_id,
+        "source": HERDR_SOURCE,
+        "agent": HERDR_AGENT,
+        "seq": report_seq,
+        "agent_session_id": report.session_id,
+    }
+    if report.transcript_path is not None:
+        params["agent_session_path"] = report.transcript_path
+    return {
+        "id": f"{HERDR_SOURCE}:{report_seq}",
+        "method": "pane.report_agent_session",
+        "params": params,
+    }
+
+
+def build_herdr_cli_args(
+    report: HerdrSessionReport,
+    *,
+    seq: int,
+    command: Sequence[str],
+) -> list[str]:
+    report_seq = _require_seq(seq)
+    if not command:
+        raise ValueError("command must be non-empty")
+    cmd_parts = [_require_nonempty_stripped("command element", part) for part in command]
+    args = [
+        *cmd_parts,
+        "pane",
+        "report-agent-session",
+        report.pane_id,
+        "--source",
+        HERDR_SOURCE,
+        "--agent",
+        HERDR_AGENT,
+        "--seq",
+        str(report_seq),
+        "--agent-session-id",
+        report.session_id,
+    ]
+    if report.transcript_path is not None:
+        args.extend(["--agent-session-path", report.transcript_path])
+    return args
+
+
+def parse_herdr_response(raw: bytes) -> dict[str, Any]:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HerdrReportError(f"herdr response is not valid UTF-8: {exc}") from exc
+    first_line = next((line for line in text.splitlines() if line.strip()), "")
+    if not first_line:
+        raise HerdrReportError("herdr returned an empty response")
+    try:
+        obj = json.loads(first_line)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise HerdrReportError(f"herdr returned invalid JSON: {exc}") from exc
+    if not isinstance(obj, dict):
+        raise HerdrReportError("herdr response must be a JSON object")
+    if obj.get("error") is not None:
+        raise HerdrReportError(f"herdr reported error: {obj['error']!r}")
+    if "result" not in obj:
+        raise HerdrReportError("herdr response is missing 'result'")
+    return obj
+
+
+def herdr_cache_filename(endpoint: str, pane_id: str) -> str:
+    clean_endpoint = _require_nonempty_stripped("endpoint", endpoint)
+    clean_pane = _require_nonempty_stripped("pane_id", pane_id)
+    digest = hashlib.sha256(f"{clean_endpoint}\0{clean_pane}".encode("utf-8")).hexdigest()[:16]
+    return f"agy-herdr-session-{digest}.json"
+
+
+def parse_cache_entry(raw: str) -> HerdrCacheEntry:
+    obj = json.loads(raw)
+    if not isinstance(obj, dict):
+        raise ValueError("cache entry must be a JSON object")
+    reported_at = _require_finite_float("reported_at", obj.get("reported_at"))
+    return HerdrCacheEntry(
+        endpoint=obj.get("endpoint"),  # type: ignore[arg-type]
+        pane_id=obj.get("pane_id"),  # type: ignore[arg-type]
+        session_id=obj.get("session_id"),  # type: ignore[arg-type]
+        transcript_path=obj.get("transcript_path"),
+        reported_at=reported_at,
+    )
+
+
+def serialize_cache_entry(entry: HerdrCacheEntry) -> str:
+    return json.dumps(
+        {
+            "endpoint": entry.endpoint,
+            "pane_id": entry.pane_id,
+            "session_id": entry.session_id,
+            "transcript_path": entry.transcript_path,
+            "reported_at": entry.reported_at,
+        }
+    )
+
+
+def is_cache_fresh(
+    cached: HerdrCacheEntry | None,
+    report: HerdrSessionReport,
+    *,
+    now: float,
+    ttl_secs: float,
+) -> bool:
+    current_now = _require_finite_float("now", now)
+    ttl = _require_finite_float("ttl_secs", ttl_secs)
+    if ttl < 0:
+        raise ValueError("ttl_secs must be non-negative")
+    if cached is None:
+        return False
+    return (
+        cached.endpoint == report.endpoint
+        and cached.pane_id == report.pane_id
+        and cached.session_id == report.session_id
+        and cached.transcript_path == report.transcript_path
+        and 0.0 <= (current_now - float(cached.reported_at)) < ttl
+    )
+
+
+def sync_herdr_session(
+    report: HerdrSessionReport,
+    *,
+    now: float,
+    seq: int,
+    ttl_secs: float,
+    read_cache: Callable[[], HerdrCacheEntry | None],
+    write_cache: Callable[[HerdrCacheEntry], None],
+    send: Callable[[HerdrSessionReport, int], None],
+) -> Literal["deduplicated", "reported"]:
+    current_now = _require_finite_float("now", now)
+    ttl = _require_finite_float("ttl_secs", ttl_secs)
+    if ttl < 0:
+        raise ValueError("ttl_secs must be non-negative")
+    report_seq = _require_seq(seq)
+    if is_cache_fresh(read_cache(), report, now=current_now, ttl_secs=ttl):
+        return "deduplicated"
+    send(report, report_seq)
+    write_cache(
+        HerdrCacheEntry(
+            endpoint=report.endpoint,
+            pane_id=report.pane_id,
+            session_id=report.session_id,
+            transcript_path=report.transcript_path,
+            reported_at=current_now,
+        )
+    )
+    return "reported"
+
+
+def _resolve_pwsh(env: Mapping[str, str], *, pwsh: str | None = None) -> str:
+    explicit = _nonempty_str(pwsh)
+    if explicit is not None:
+        return explicit
+    return shutil.which("pwsh.exe", path=env.get("PATH", "")) or "pwsh.exe"
+
+
+def resolve_herdr_command(
+    env: Mapping[str, str],
+    *,
+    is_windows: bool | None = None,
+    pwsh: str | None = None,
+) -> tuple[str, ...] | None:
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    explicit = _nonempty_str(env.get("HERDR_BIN_PATH"))
+    if explicit is not None:
+        if windows and explicit.casefold().endswith(".ps1"):
+            return (_resolve_pwsh(env, pwsh=pwsh), "-NoLogo", "-NoProfile", "-File", explicit)
+        return (explicit,)
+    search_path = env.get("PATH", "")
+    if windows:
+        resolved = resolve_windows_command("herdr", path=search_path, pwsh=_resolve_pwsh(env, pwsh=pwsh))
+        return tuple(resolved) if resolved is not None else None
+    found = shutil.which("herdr", path=search_path)
+    return (found,) if found is not None else None
+
+
+def resolve_herdr_transport(
+    report: HerdrSessionReport,
+    env: Mapping[str, str],
+    *,
+    is_windows: bool | None = None,
+    has_af_unix: bool | None = None,
+    use_unix_socket: bool | None = None,
+    pwsh: str | None = None,
+) -> HerdrTransport:
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    af_unix = hasattr(socket, "AF_UNIX") if has_af_unix is None else has_af_unix
+    can_unix = (not windows and af_unix) if use_unix_socket is None else use_unix_socket
+    if can_unix:
+        return UnixSocketTransport(report.endpoint)
+    command = resolve_herdr_command(env, is_windows=windows, pwsh=pwsh)
+    if command is None:
+        raise HerdrReportError("herdr executable not found via HERDR_BIN_PATH or PATH")
+    return CliTransport(command)
+
+
+def _read_cache_file(cache_path: Path) -> HerdrCacheEntry | None:
+    try:
+        raw = cache_path.read_text(encoding="utf-8")
+        return parse_cache_entry(raw)
+    except (OSError, ValueError):
+        return None
+
+
+def _write_cache_file(cache_path: Path, entry: HerdrCacheEntry) -> None:
+    tmp_path: str | None = None
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".agy-herdr-", suffix=".tmp", dir=cache_path.parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(serialize_cache_entry(entry))
+        os.replace(tmp_path, cache_path)
+        tmp_path = None
+    except OSError:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def _recv_response_line(
+    client: socket.socket,
+    *,
+    max_bytes: int = HERDR_MAX_RESPONSE_BYTES,
+) -> bytes:
+    buf = bytearray()
+    while True:
+        remaining = max_bytes - len(buf)
+        if remaining <= 0:
+            raise HerdrReportError(f"herdr response exceeded {max_bytes} bytes without newline")
+        chunk = client.recv(min(4096, remaining))
+        if not chunk:
+            return bytes(buf)
+        buf.extend(chunk)
+        start = 0
+        while True:
+            nl = buf.find(b"\n", start)
+            if nl == -1:
+                break
+            if buf[start:nl].strip():
+                return bytes(buf[start:nl])
+            start = nl + 1
+
+
+def _send_via_unix_socket(
+    transport: UnixSocketTransport,
+    request: Mapping[str, Any],
+    *,
+    timeout: float,
+) -> dict[str, Any]:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(timeout)
+            client.connect(transport.socket_path)
+            client.sendall((json.dumps(request) + "\n").encode("utf-8"))
+            raw = _recv_response_line(client)
+    except OSError as exc:
+        raise HerdrReportError(f"herdr unix socket error ({transport.socket_path}): {exc}") from exc
+    return parse_herdr_response(raw)
+
+
+def _send_via_cli(
+    transport: CliTransport,
+    report: HerdrSessionReport,
+    *,
+    seq: int,
+    timeout: float,
+    env: Mapping[str, str],
+) -> None:
+    kwargs: dict[str, Any] = {}
+    if hasattr(subprocess, "CREATE_NO_WINDOW"):
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    argv = build_herdr_cli_args(report, seq=seq, command=transport.command)
+    try:
+        completed = subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            env=dict(env),
+            check=False,
+            **kwargs,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HerdrReportError(f"herdr CLI timed out after {timeout}s ({argv[0]})") from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise HerdrReportError(f"herdr CLI invocation failed ({argv[0]}): {exc}") from exc
+    if completed.returncode != 0:
+        detail = (completed.stderr or "").strip()
+        if detail:
+            raise HerdrReportError(f"herdr CLI exited {completed.returncode}: {detail}")
+        raise HerdrReportError(f"herdr CLI exited {completed.returncode}")
+
+
+def report_herdr_session(
+    payload: Any,
+    *,
+    env: Mapping[str, str] | None = None,
+    now: float | None = None,
+    seq: int | None = None,
+    ttl_secs: float = HERDR_REPORT_TTL_SECS,
+    cache_dir: str | Path | None = None,
+    use_unix_socket: bool | None = None,
+    is_windows: bool | None = None,
+    pwsh: str | None = None,
+) -> ReportStatus:
+    env_map = os.environ if env is None else env
+    report = parse_herdr_session_report(payload, env_map)
+    if report is None:
+        return "skipped"
+    transport = resolve_herdr_transport(
+        report,
+        env_map,
+        is_windows=is_windows,
+        use_unix_socket=use_unix_socket,
+        pwsh=pwsh,
+    )
+    current_now = time.time() if now is None else now
+    report_seq = time.time_ns() if seq is None else seq
+    base_dir = Path(tempfile.gettempdir()) if cache_dir is None else Path(cache_dir)
+    cache_path = base_dir / herdr_cache_filename(report.endpoint, report.pane_id)
+
+    def send(target: HerdrSessionReport, target_seq: int) -> None:
+        if isinstance(transport, UnixSocketTransport):
+            request = build_herdr_rpc_request(target, seq=target_seq)
+            _send_via_unix_socket(transport, request, timeout=HERDR_SOCKET_TIMEOUT_SECS)
+        else:
+            _send_via_cli(
+                transport,
+                target,
+                seq=target_seq,
+                timeout=HERDR_CLI_TIMEOUT_SECS,
+                env=env_map,
+            )
+
+    return sync_herdr_session(
+        report,
+        now=current_now,
+        seq=report_seq,
+        ttl_secs=ttl_secs,
+        read_cache=lambda: _read_cache_file(cache_path),
+        write_cache=lambda entry: _write_cache_file(cache_path, entry),
+        send=send,
+    )
+
+
 def main() -> int:
+    data: Any = {}
     try:
         raw = sys.stdin.read()
         dump_path = os.environ.get("AGY_STATUSLINE_DUMP")
@@ -350,11 +826,17 @@ def main() -> int:
         except (json.JSONDecodeError, ValueError):
             data = {}
         sys.stdout.write(format_status_line(data) + "\n")
+        sys.stdout.flush()
     except Exception:
         try:
             sys.stdout.write(format_status_line({}) + "\n")
+            sys.stdout.flush()
         except Exception:
             pass
+    try:
+        report_herdr_session(data)
+    except (HerdrReportError, OSError):
+        pass
     return 0
 
 

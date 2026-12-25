@@ -1,0 +1,83 @@
+id = "agy"
+version = "2026.10.05.2"
+min_engine_version = 1
+updated_at = "2026-12-24T00:00:00Z"
+aliases = ["antigravity", "antigravity-cli"]
+
+# Local override based on upstream remote agy.toml (2026.10.05.1).
+# The custom 2-line statusLine (agy_statusline.py) occupies
+# bottom_non_empty_lines(2), pushing dialog key-hint rows and the
+# "esc to cancel" footer out of upstream's 2-line scan window.
+
+[[rules]]
+id = "permission_prompt"
+state = "blocked"
+priority = 300
+region = "bottom_non_empty_lines(5)"
+visible_blocker = true
+contains = ["navigate", "tab amend"]
+
+[[rules]]
+id = "question_prompt"
+state = "blocked"
+priority = 290
+region = "bottom_non_empty_lines(5)"
+visible_blocker = true
+contains = ["navigate", "esc skip"]
+
+[[rules]]
+id = "trust_prompt"
+state = "blocked"
+priority = 280
+region = "bottom_non_empty_lines(12)"
+visible_blocker = true
+contains = ["do you trust the contents of this project?", "yes, i trust this folder", "enter confirm"]
+
+# Pre-1.1.28 permission dialog.
+[[rules]]
+id = "legacy_permission_prompt"
+state = "blocked"
+priority = 270
+region = "whole_recent"
+visible_blocker = true
+contains = ["requesting permission for:"]
+any = [
+  { contains = ["do you want to proceed?"] },
+  { contains = ["tab amend", "edit command"] },
+]
+
+# In agy 1.6.4, ToolConfirmation maps agent_state to "tool_use"; dialogs with
+# canAmend == false omit "tab Amend", so match the statusLine state directly.
+[[rules]]
+id = "statusline_tool_confirmation_blocked"
+state = "blocked"
+priority = 265
+region = "bottom_non_empty_lines(2)"
+visible_blocker = true
+line_regex = ['\|\s+tool_use\s*$']
+
+[[rules]]
+id = "esc_cancel_footer_working"
+state = "working"
+priority = 110
+region = "bottom_non_empty_lines(5)"
+visible_working = true
+regex = ['(?m)^\s*─{3,}\s*esc to cancel\b']
+
+[[rules]]
+id = "spinner_working"
+state = "working"
+priority = 100
+region = "bottom_non_empty_lines(12)"
+visible_working = true
+line_regex = ['^\s*[\u2801-\u28FF]+\s+\S']
+
+# Fallback when the custom statusLine replaces the default "esc to cancel"
+# footer and no braille spinner appears in the bottom 12 lines.
+[[rules]]
+id = "statusline_working"
+state = "working"
+priority = 95
+region = "bottom_non_empty_lines(2)"
+visible_working = true
+line_regex = ['\|\s+working\s*$']

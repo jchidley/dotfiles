@@ -438,5 +438,184 @@ class JevEvaluatorPropertyTests(unittest.TestCase):
                 )
 
 
+class HerdrSessionReportingPropertyTests(unittest.TestCase):
+    def test_session_report_and_rpc_cli_parity_invariants(self) -> None:
+        rng = random.Random(20261233)
+        alphabet = string.ascii_letters + string.digits + "_-./:\\"
+        for _ in range(ITERATIONS):
+            endpoint = "e" + _rand_text(rng, alphabet, 24)
+            pane_id = "p" + _rand_text(rng, string.ascii_letters + string.digits + ":", 12)
+            conv_id = _rand_text(rng, string.ascii_letters + string.digits + "-_", 16)
+            sess_id = _rand_text(rng, string.ascii_letters + string.digits + "-_", 16)
+            transcript = _rand_text(rng, alphabet + " ", 24)
+            herdr_env = rng.choice(("1", "0", "", "true"))
+            env = {"HERDR_ENV": herdr_env, "HERDR_PANE_ID": f"  {pane_id}  ", "HERDR_SOCKET_PATH": f" {endpoint} "}
+            payload = {"conversation_id": f" {conv_id} ", "session_id": f" {sess_id} ", "transcript_path": transcript}
+            report = agy_statusline.parse_herdr_session_report(payload, env)
+            expected_sid = conv_id or sess_id
+            if herdr_env != "1" or not expected_sid:
+                self.assertIsNone(report)
+                continue
+            self.assertIsNotNone(report)
+            assert report is not None
+            self.assertEqual(report.endpoint, endpoint.strip())
+            self.assertEqual(report.pane_id, pane_id.strip())
+            self.assertEqual(report.session_id, expected_sid)
+            expected_transcript = transcript.strip() or None
+            self.assertEqual(report.transcript_path, expected_transcript)
+
+            seq = rng.randint(0, 10**12)
+            rpc = agy_statusline.build_herdr_rpc_request(report, seq=seq)
+            cli = agy_statusline.build_herdr_cli_args(report, seq=seq, command=("herdr",))
+            params = rpc["params"]
+            self.assertEqual(rpc["method"], "pane.report_agent_session")
+            self.assertEqual(rpc["id"], f"{agy_statusline.HERDR_SOURCE}:{seq}")
+            self.assertEqual(cli[0:3], ["herdr", "pane", "report-agent-session"])
+            self.assertEqual(cli[3], params["pane_id"])
+            self.assertEqual(cli[cli.index("--source") + 1], params["source"])
+            self.assertEqual(cli[cli.index("--agent") + 1], params["agent"])
+            self.assertEqual(cli[cli.index("--seq") + 1], str(params["seq"]))
+            self.assertEqual(cli[cli.index("--agent-session-id") + 1], params["agent_session_id"])
+            if expected_transcript is None:
+                self.assertNotIn("agent_session_path", params)
+                self.assertNotIn("--agent-session-path", cli)
+            else:
+                self.assertEqual(cli[cli.index("--agent-session-path") + 1], params["agent_session_path"])
+
+    def test_cache_filename_safety_and_boundary_invariants(self) -> None:
+        rng = random.Random(20261234)
+        alphabet = string.ascii_letters + string.digits + r":\/.-_ "
+        unsafe_chars = set('<>:"/\\|?*\0')
+        for _ in range(ITERATIONS):
+            endpoint = "e" + _rand_text(rng, alphabet, 24).strip()
+            pane_id = "p" + _rand_text(rng, alphabet, 16).strip()
+            name = agy_statusline.herdr_cache_filename(endpoint, pane_id)
+            self.assertEqual(name, agy_statusline.herdr_cache_filename(endpoint, pane_id))
+            self.assertTrue(name.startswith("agy-herdr-session-") and name.endswith(".json"))
+            self.assertFalse(any(ch in unsafe_chars for ch in name))
+
+            entry = agy_statusline.HerdrCacheEntry(
+                endpoint=endpoint,
+                pane_id=pane_id,
+                session_id="s-" + str(rng.randint(1, 999)),
+                transcript_path=None if rng.choice((False, True)) else "/tmp/t.jsonl",
+                reported_at=rng.uniform(-1e6, 1e6),
+            )
+            self.assertEqual(agy_statusline.parse_cache_entry(agy_statusline.serialize_cache_entry(entry)), entry)
+
+            report = agy_statusline.HerdrSessionReport(
+                endpoint=endpoint,
+                pane_id=pane_id,
+                session_id=entry.session_id,
+                transcript_path=entry.transcript_path,
+            )
+            ttl = rng.uniform(0.0, 100.0)
+            delta = rng.uniform(-50.0, 150.0)
+            now = entry.reported_at + delta
+            expected = 0.0 <= (now - entry.reported_at) < ttl
+            self.assertEqual(agy_statusline.is_cache_fresh(entry, report, now=now, ttl_secs=ttl), expected)
+
+    def test_response_validation_invariants(self) -> None:
+        rng = random.Random(20261235)
+        for _ in range(ITERATIONS):
+            has_result = rng.choice((False, True))
+            error_kind = rng.choice(("absent", "null", "str", "dict", "bool", "int", "empty_str"))
+            obj: dict[str, object] = {"id": "req-1"}
+            if has_result:
+                obj["result"] = rng.choice((None, {}, {"ok": True}, []))
+            if error_kind == "null":
+                obj["error"] = None
+            elif error_kind == "str":
+                obj["error"] = "boom"
+            elif error_kind == "dict":
+                obj["error"] = {"code": "err"}
+            elif error_kind == "bool":
+                obj["error"] = rng.choice((False, True))
+            elif error_kind == "int":
+                obj["error"] = rng.choice((0, 1))
+            elif error_kind == "empty_str":
+                obj["error"] = ""
+            prefix = rng.choice(("", "\n", "  \n\t\n"))
+            raw = (prefix + json.dumps(obj) + "\n").encode("utf-8")
+            should_succeed = has_result and error_kind in ("absent", "null")
+            if should_succeed:
+                self.assertEqual(agy_statusline.parse_herdr_response(raw), obj)
+            else:
+                with self.assertRaises(agy_statusline.HerdrReportError):
+                    agy_statusline.parse_herdr_response(raw)
+
+    def test_sync_state_machine_dedup_ttl_and_retry_invariants(self) -> None:
+        rng = random.Random(20261236)
+        endpoints = ("/tmp/a.sock", "/tmp/b.sock")
+        panes = ("p1", "p2")
+        sessions = ("s1", "s2")
+        transcripts = (None, "/tmp/t1", "/tmp/t2")
+        for _ in range(20):
+            cache: list[agy_statusline.HerdrCacheEntry | None] = [None]
+            ttl = rng.uniform(0.0, 20.0)
+            now = 100.0
+            seq = 0
+            for _step in range(15):
+                seq += 1
+                now += rng.uniform(-5.0, 15.0)
+                report = agy_statusline.HerdrSessionReport(
+                    endpoint=rng.choice(endpoints),
+                    pane_id=rng.choice(panes),
+                    session_id=rng.choice(sessions),
+                    transcript_path=rng.choice(transcripts),
+                )
+                should_fail = rng.random() < 0.3
+                prev_cache = cache[0]
+                expected_fresh = agy_statusline.is_cache_fresh(prev_cache, report, now=now, ttl_secs=ttl)
+                sent_count = 0
+
+                def send(_r: agy_statusline.HerdrSessionReport, _s: int) -> None:
+                    nonlocal sent_count
+                    sent_count += 1
+                    if should_fail:
+                        raise agy_statusline.HerdrReportError("injected failure")
+
+                if not expected_fresh and should_fail:
+                    with self.assertRaises(agy_statusline.HerdrReportError):
+                        agy_statusline.sync_herdr_session(
+                            report,
+                            now=now,
+                            seq=seq,
+                            ttl_secs=ttl,
+                            read_cache=lambda: cache[0],
+                            write_cache=lambda e: cache.__setitem__(0, e),
+                            send=send,
+                        )
+                    self.assertEqual(sent_count, 1)
+                    self.assertEqual(cache[0], prev_cache)
+                else:
+                    status = agy_statusline.sync_herdr_session(
+                        report,
+                        now=now,
+                        seq=seq,
+                        ttl_secs=ttl,
+                        read_cache=lambda: cache[0],
+                        write_cache=lambda e: cache.__setitem__(0, e),
+                        send=send,
+                    )
+                    if expected_fresh:
+                        self.assertEqual(status, "deduplicated")
+                        self.assertEqual(sent_count, 0)
+                        self.assertEqual(cache[0], prev_cache)
+                    else:
+                        self.assertEqual(status, "reported")
+                        self.assertEqual(sent_count, 1)
+                        self.assertEqual(
+                            cache[0],
+                            agy_statusline.HerdrCacheEntry(
+                                endpoint=report.endpoint,
+                                pane_id=report.pane_id,
+                                session_id=report.session_id,
+                                transcript_path=report.transcript_path,
+                                reported_at=now,
+                            ),
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
