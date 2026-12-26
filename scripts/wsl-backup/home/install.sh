@@ -42,14 +42,23 @@ else
   printf 'Preserved existing configuration; candidate installed as %s\n' \
     "$DESTDIR/etc/restic/home.conf.distributed"
 fi
+if [[ ! -e "$DESTDIR/etc/restic/home.excludes" ]]; then
+  "${privilege[@]}" install "${ownership[@]}" -m 644 "$SCRIPT_DIR/home.excludes" \
+    "$DESTDIR/etc/restic/home.excludes"
+else
+  "${privilege[@]}" install "${ownership[@]}" -m 644 "$SCRIPT_DIR/home.excludes" \
+    "$DESTDIR/etc/restic/home.excludes.distributed"
+  printf 'Preserved existing exclude list; candidate installed as %s\n' \
+    "$DESTDIR/etc/restic/home.excludes.distributed"
+fi
 "${privilege[@]}" install "${ownership[@]}" -m 644 \
   "$SCRIPT_DIR/systemd/wsl-home-scheduler.service" \
   "$SCRIPT_DIR/systemd/wsl-home-scheduler.timer" "$DESTDIR/etc/systemd/system/"
 
 cat <<'EOF'
 Installed the Linux-owned Restic home-backup program, scheduler, systemd units,
-and non-secret configuration. Existing home.conf is preserved and a changed
-candidate is installed as home.conf.distributed. The installer deliberately does
+and non-secret configuration. Existing home.conf and home.excludes are preserved
+and changed candidates are installed as *.distributed. The installer deliberately does
 not create credentials, initialize a repository, enroll a source baseline,
 enable timers, or register Windows home backup tasks. See scripts/wsl-backup/README.md.
 EOF

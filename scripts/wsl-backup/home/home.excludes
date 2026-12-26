@@ -1,0 +1,31 @@
+# Restic exclude patterns for local WSL /home/jack snapshots.
+# Used alongside `restic backup --exclude-caches`, which automatically skips
+# any directory containing a valid CACHEDIR.TAG (Cargo target/, uv .venv/,
+# .ruff_cache/, .pytest_cache/, ~/.cargo/registry, ~/.cargo/git, etc.).
+
+# User-level caches, scratch, toolchains, and container/package stores
+/home/jack/.cache
+/home/jack/.cargo/registry
+/home/jack/.cargo/git
+/home/jack/.rustup
+/home/jack/.npm
+/home/jack/.local/share/containers
+/home/jack/.local/share/uv
+/home/jack/.local/share/pnpm
+/home/jack/.local/share/NuGet
+/home/jack/.local/share/node
+/home/jack/.local/share/pi-node
+/home/jack/.local/share/fitnessdata-restore-*
+/home/jack/.vscode-server
+/home/jack/tmp
+
+# In-repo dependency trees, virtualenvs, Python/test caches, and mutation scratch
+**/node_modules
+**/.venv
+**/__pycache__
+**/.ruff_cache
+**/.pytest_cache
+**/.mypy_cache
+**/.hypothesis
+**/mutants.out
+**/mutants.out.old

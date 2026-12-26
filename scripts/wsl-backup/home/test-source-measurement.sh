@@ -36,6 +36,7 @@ LOG_DIR='$root/logs'
 STAGING_DIR='$root/staging'
 RESTIC_CACHE_DIR='$root/cache'
 RECOVERY_CONFIRMATION_FILE='$root/confirmed'
+EXCLUDE_FILE='$SCRIPT_DIR/home.excludes'
 RESTIC_REPOSITORY='$root/repository'
 EXPECTED_REPOSITORY_ID=fixture
 RESTIC_PASSWORD_COMMAND=false

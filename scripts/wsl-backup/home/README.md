@@ -10,6 +10,7 @@ It backs up `/home/jack` into an encrypted Restic repository on Debian's native 
 |---|---|
 | Program | `/usr/local/sbin/backup-wsl-home` |
 | Non-secret configuration | `/etc/restic/home.conf` |
+| Exclude patterns | `/etc/restic/home.excludes` |
 | Runtime password provider | `/usr/local/sbin/restic-home-password` |
 | GPG-encrypted runtime password | `/home/jack/.config/restic/home.password.gpg` |
 | Repository | `/var/lib/restic/home` (pinned by repository ID) |
@@ -27,7 +28,7 @@ The password provider decrypts the runtime password through jack's existing GPG 
 ./install.sh
 ```
 
-The installer does not generate a password, initialize a repository, enroll a source baseline, enable scheduling, or modify an external disk. It creates `/etc/restic/home.conf` only when absent. On later runs it preserves the deployed file and writes the reviewed source candidate to `/etc/restic/home.conf.distributed` for explicit reconciliation.
+The installer does not generate a password, initialize a repository, enroll a source baseline, enable scheduling, or modify an external disk. It creates `/etc/restic/home.conf` and `/etc/restic/home.excludes` only when absent. On later runs it preserves the deployed files and writes the reviewed source candidates to `/etc/restic/home.conf.distributed` and `/etc/restic/home.excludes.distributed` for explicit reconciliation.
 
 ## Verify the enrolled repository
 
@@ -66,7 +67,7 @@ sudo backup-wsl-home restore latest /var/tmp/restic-home-restore
 sudo backup-wsl-home clear-hold      # only after investigating and restoring loss
 ```
 
-`backup` validates source size, file count, ownership, Pi sessions, SSH key mode, expected Debian4 landmarks, McFly SQLite integrity, and a one-time enrolled source baseline before writing a snapshot. It creates a consistent SQLite recovery copy before invoking Restic. All modifying and checking operations share a non-blocking mutex. Every repository operation verifies the configured repository ID, not merely that a repository can be opened.
+`backup` validates source size, file count, ownership, Pi sessions, SSH key mode, expected Debian4 landmarks, McFly SQLite integrity, and a one-time enrolled source baseline before writing a snapshot. It verifies `EXCLUDE_FILE` is readable, creates a consistent SQLite recovery copy, and invokes Restic with `--exclude-caches` and `--exclude-file "$EXCLUDE_FILE"`. All modifying and checking operations share a non-blocking mutex. Every repository operation verifies the configured repository ID, not merely that a repository can be opened.
 
 Source bytes retain GNU `du -sbx` semantics: apparent bytes on one filesystem, with hardlinked data counted once. If a traversal fails solely because entries disappeared (`cannot access …: No such file or directory` in fixed C-locale, escaped-path diagnostics), the byte measurement discards the partial total and retries the entire traversal, up to three attempts. Each failed pass remains visible in diagnostics. Permission, I/O, mixed, silent, unexpected-exit, or unrecognized errors fail immediately; three failed passes also fail closed. File and Pi-session `find` counts remain strict. This is not a consistent filesystem snapshot: changing files can still change totals between passes.
 

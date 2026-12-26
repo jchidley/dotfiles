@@ -19,7 +19,7 @@ source "$CONFIG"
 
 required_vars=(
   SOURCE RESTIC_REPOSITORY EXPECTED_REPOSITORY_ID RESTIC_PASSWORD_COMMAND
-  RECOVERY_CONFIRMATION_FILE LOG_DIR LOG_RETENTION_DAYS STAGING_DIR RESTIC_CACHE_DIR
+  RECOVERY_CONFIRMATION_FILE EXCLUDE_FILE LOG_DIR LOG_RETENTION_DAYS STAGING_DIR RESTIC_CACHE_DIR
   INCIDENT_HOLD_FILE SOURCE_BASELINE_FILE BACKUP_HOST EXPECTED_UID EXPECTED_GID
   MIN_BYTES MIN_FILES MIN_SESSIONS MIN_BASELINE_BYTES_PERCENT
   MIN_BASELINE_FILES_PERCENT MIN_BASELINE_SESSIONS_PERCENT
@@ -258,8 +258,9 @@ case "$COMMAND" in
     start_log backup
     repository_ready || fail "repository is not initialized"
     validate_source "$SOURCE"
+    [[ -f "$EXCLUDE_FILE" && -r "$EXCLUDE_FILE" ]] || fail "exclude file is not readable: $EXCLUDE_FILE"
     stage_mcfly
-    restic backup "$SOURCE" --one-file-system --host "$BACKUP_HOST" --tag automatic
+    restic backup "$SOURCE" --one-file-system --exclude-caches --exclude-file "$EXCLUDE_FILE" --host "$BACKUP_HOST" --tag automatic
     restic snapshots --host "$BACKUP_HOST" --path "$SOURCE" --latest 1
     printf 'completed=%s operation=backup\n' "$(date --iso-8601=seconds)"
     ;;

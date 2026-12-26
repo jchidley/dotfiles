@@ -11,7 +11,20 @@ mkdir -p \
   "$source_dir/.local/share/chezmoi/.git" \
   "$source_dir/.local/share/mcfly" \
   "$source_dir/.ssh" \
-  "$source_dir/git/dotfiles/.git"
+  "$source_dir/git/dotfiles/.git" \
+  "$source_dir/git/demo/target/debug" \
+  "$source_dir/git/demo/src/target" \
+  "$source_dir/git/demo/node_modules/pkg" \
+  "$source_dir/git/demo/.venv/lib" \
+  "$source_dir/git/demo/__pycache__" \
+  "$source_dir/.cache"
+printf 'Signature: 8a477f597d28d172789f06886806bc55\n' > "$source_dir/git/demo/target/CACHEDIR.TAG"
+printf 'build artifact\n' > "$source_dir/git/demo/target/debug/blob.o"
+printf 'pub fn keep() {}\n' > "$source_dir/git/demo/src/target/mod.rs"
+printf 'module.exports = {};\n' > "$source_dir/git/demo/node_modules/pkg/index.js"
+printf 'venv\n' > "$source_dir/git/demo/.venv/lib/mod.py"
+printf 'pyc\n' > "$source_dir/git/demo/__pycache__/a.pyc"
+printf 'scratch\n' > "$source_dir/.cache/scratch.bin"
 for number in {1..10}; do
   printf 'session %s\n' "$number" > "$source_dir/.pi/agent/sessions/$number.jsonl"
 done
@@ -32,6 +45,8 @@ RESTIC_REPOSITORY=$root/repository RESTIC_PASSWORD_FILE=$password restic init >/
 repository_id=$(RESTIC_REPOSITORY=$root/repository RESTIC_PASSWORD_FILE=$password \
   restic cat config | jq -er .id)
 
+sed "s|^/home/jack|$source_dir|g" "$SCRIPT_DIR/home.excludes" > "$root/home.excludes"
+chmod 600 "$root/home.excludes"
 config=$root/home.conf
 cat > "$config" <<EOF
 SOURCE=$source_dir
@@ -40,6 +55,7 @@ RESTIC_REPOSITORY=$root/repository
 EXPECTED_REPOSITORY_ID=$repository_id
 RESTIC_PASSWORD_COMMAND='cat $password'
 RECOVERY_CONFIRMATION_FILE=$root/bitwarden-confirmed
+EXCLUDE_FILE=$root/home.excludes
 LOG_DIR=$root/logs
 LOG_RETENTION_DAYS=30
 STAGING_DIR=$root/staging
@@ -196,6 +212,15 @@ sed -i "s/^EXPECTED_REPOSITORY_ID=.*/EXPECTED_REPOSITORY_ID=$repository_id/" "$c
 restore=$root/restore
 run restore latest "$restore"
 cmp "$source_dir/document-1.bin" "$restore${source_dir}/document-1.bin"
+cmp -s "$source_dir/git/demo/src/target/mod.rs" "$restore${source_dir}/git/demo/src/target/mod.rs"
+for excluded in \
+  git/demo/target/debug/blob.o \
+  git/demo/node_modules/pkg/index.js \
+  git/demo/.venv/lib/mod.py \
+  git/demo/__pycache__/a.pyc \
+  .cache/scratch.bin; do
+  [[ ! -e "$restore${source_dir}/$excluded" ]] || { echo "excluded path was restored: $excluded" >&2; exit 1; }
+done
 [[ $(sqlite3 "$restore${source_dir}/.local/share/mcfly/history.db.restic-backup" 'PRAGMA integrity_check;') == ok ]]
 
 printf 'Restic home tests passed.\n'
