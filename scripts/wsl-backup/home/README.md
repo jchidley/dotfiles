@@ -73,7 +73,7 @@ Source bytes retain GNU `du -sbx` semantics: apparent bytes on one filesystem, w
 
 The baseline records healthy bytes, files, and Pi-session counts once and is never lowered automatically. It is a coarse aggregate loss guard, not detection of every deleted file: loss below the configured thresholds, or growth followed by loss that remains above the original baseline, may not trigger a hold. Falling below 80% of any enrolled measure, losing an absolute guard or landmark, or finding missing/malformed baseline state atomically creates the incident hold. Every direct `retention` and `prune` invocation checks both source health and that hold before `forget`; restart, elapsed time, successful source restoration, and later backups do not remove it. `clear-hold` is an explicit operator action and refuses while source health remains below baseline.
 
-Retention uses `--keep-within 24h --keep-hourly 168 --keep-daily 30`: every snapshot within 24 hours plus representatives of the last 168 hours and 30 days that have snapshots. Sparse backup history may therefore span more than seven or 30 calendar days. The Linux coordinator runs due retention without reclaiming packs; prune reclaims unreferenced storage but is not scheduled by this coordinator.
+Retention uses `--keep-within 48h --keep-within-daily 30d --keep-within-monthly 18m`: all snapshots within 48 hours of the newest, daily snapshots within 30 calendar days, and monthly snapshots within 18 calendar months. The Linux coordinator runs due retention without reclaiming packs; prune reclaims unreferenced storage but is not scheduled by this coordinator.
 
 ## Scheduling
 

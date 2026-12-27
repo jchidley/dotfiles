@@ -210,9 +210,9 @@ require_maintenance_safe() {
 retention_args=(
   --host "$BACKUP_HOST"
   --path "$SOURCE"
-  --keep-within 24h
-  --keep-hourly 168
-  --keep-daily 30
+  --keep-within 48h
+  --keep-within-daily 30d
+  --keep-within-monthly 18m
 )
 
 case "$COMMAND" in

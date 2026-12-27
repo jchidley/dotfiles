@@ -227,6 +227,15 @@ PATH="$backup_fx/bin:$PATH" RESTIC_HOME_CONFIG="$backup_fx/home.conf" \
   "$backup_fx/program" backup >/dev/null
 assert_log "backup <$backup_fx/source> <--one-file-system> <--exclude-caches> <--exclude-file> <$backup_fx/home.excludes> <--host> <Debian4> <--tag> <automatic>"
 
+# Retention passes calendar-windowed 48h/30d-daily/18m-monthly flags (no hourly cap).
+: > "$CALL_LOG"
+PATH="$backup_fx/bin:$PATH" RESTIC_HOME_CONFIG="$backup_fx/home.conf" \
+  "$backup_fx/program" retention >/dev/null
+assert_log "forget <--host> <Debian4> <--path> <$backup_fx/source> <--keep-within> <48h> <--keep-within-daily> <30d> <--keep-within-monthly> <18m>"
+if grep -q -- '--keep-hourly' "$CALL_LOG"; then
+  fail 'retention still passed --keep-hourly'
+fi
+
 # Missing exclude file fails closed before invoking restic backup.
 : > "$CALL_LOG"
 sed -i "s|^EXCLUDE_FILE=.*|EXCLUDE_FILE='$backup_fx/does-not-exist'|" "$backup_fx/home.conf"
