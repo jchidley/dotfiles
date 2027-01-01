@@ -48,7 +48,7 @@ fi
 
 token=""
 if [[ -n "$ak_bin" ]]; then
-    token="$(AK_INTERACTIVE_UNLOCK=0 "$ak_bin" get github 2>/dev/null || true)"
+    token="$(AK_INTERACTIVE_UNLOCK=0 "$ak_bin" get github 2>/dev/null)" || token=""
     token="${token%$'\r'}"
 fi
 

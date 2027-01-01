@@ -139,9 +139,13 @@ case "$last" in
 esac
 GPG
 chmod 700 "$work/bin/gpg"
-bulk=$(PATH="$work/bin:$PATH" AK_DIR="$work/ak" "$ak_bin" export)
-[[ $bulk == *"API_KEY="* ]]
-[[ $bulk != *"SSH_KEY_PASSPHRASE"* ]]
+if bulk=$(PATH="$work/bin:$PATH" AK_DIR="$work/ak" "$ak_bin" export 2>/dev/null); then
+    echo 'AK accepted a bulk export' >&2
+    exit 1
+fi
+[[ -z $bulk ]]
+api=$(PATH="$work/bin:$PATH" AK_DIR="$work/ak" "$ak_bin" export api)
+[[ $api == 'export API_KEY=api-secret' ]]
 if PATH="$work/bin:$PATH" AK_DIR="$work/ak" "$ak_bin" export ssh-key >/dev/null 2>&1; then
     echo 'Non-exportable SSH credential was explicitly exported' >&2
     exit 1

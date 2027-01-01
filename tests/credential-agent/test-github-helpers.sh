@@ -25,6 +25,7 @@ cat >"$work/akbin/ak" <<'SH'
 printf '%s\n' "$*" >>"$AK_CALL_LOG"
 printf 'AK_MODE=%s\n' "${AK_INTERACTIVE_UNLOCK:-unset}" >>"$AK_CALL_LOG"
 if [[ "${FAKE_AK_FAIL:-0}" == "1" ]]; then
+    printf 'partial-token'
     exit 1
 fi
 printf 'synthetic-gh-token\r\n'
