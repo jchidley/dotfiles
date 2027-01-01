@@ -212,6 +212,7 @@ class Clip1LauncherTests(unittest.TestCase):
         *,
         input_text: str | None = None,
         env_overrides: dict[str, str] | None = None,
+        cwd: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
         env = {
             **uv_env_overrides(),
@@ -228,6 +229,7 @@ class Clip1LauncherTests(unittest.TestCase):
             env.update(env_overrides)
         return subprocess.run(
             ["/bin/bash", str(BASH_SCRIPT), *args],
+            cwd=cwd,
             input=input_text,
             capture_output=True,
             text=True,
@@ -242,6 +244,10 @@ class Clip1LauncherTests(unittest.TestCase):
         self.assertTrue(raw_bash.startswith("#!/usr/bin/env bash\n"))
         self.assertNotIn("\r", raw_bash, "executable_clip1 must not contain CR bytes")
         self.assertNotIn("\r", PYTHON_CORE.read_bytes().decode("utf-8"), "clip1.py must not contain CR bytes")
+        expected_flags = "--no-project --no-config --offline --python 3 -- python"
+        self.assertEqual(raw_bash.count(expected_flags), 1)
+        raw_ps = PS_CLIP1_SCRIPT.read_bytes().decode("utf-8")
+        self.assertEqual(raw_ps.count(expected_flags), 2)
 
         linux = render_chezmoiignore("linux")
         windows = render_chezmoiignore("windows")
@@ -342,6 +348,55 @@ class Clip1LauncherTests(unittest.TestCase):
             self.assertEqual(write_count.read_text(encoding="utf-8"), "0")
         finally:
             tmpdir.cleanup()
+
+    @unittest.skipUnless(IS_LINUX, "Bash clip1 tests run on Linux")
+    def test_bash_ignores_cwd_python_version_uv_toml_and_uv_python_env(self) -> None:
+        tmpdir, home, bin_dir, clip_file, write_count = self._create_bash_fixture()
+        try:
+            workdir = home / "pinned-repo"
+            workdir.mkdir()
+            (workdir / ".python-version").write_text("3.99\n", encoding="utf-8")
+            (workdir / "uv.toml").write_text('python-preference = "only-system"\n', encoding="utf-8")
+            result = self._run_bash(
+                home,
+                bin_dir,
+                clip_file,
+                write_count,
+                ["--no-copy"],
+                input_text="hello\nworld\n",
+                env_overrides={"UV_PYTHON": "3.99"},
+                cwd=workdir,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "hello world\n")
+        finally:
+            tmpdir.cleanup()
+
+    @unittest.skipUnless(IS_WINDOWS, "PowerShell 7 clip1 tests run on Windows")
+    def test_powershell_ignores_cwd_python_version_uv_toml_and_uv_python_env(self) -> None:
+        import os
+
+        ps_check = run_pwsh(["-Command", "$PSVersionTable.PSVersion.Major"])
+        if ps_check.returncode != 0:
+            self.skipTest("pwsh.exe unavailable")
+        with tempfile.TemporaryDirectory(prefix="clip1-ps-pyver-") as tmpdir:
+            workdir = Path(tmpdir)
+            (workdir / ".python-version").write_text("3.99\n", encoding="utf-8")
+            (workdir / "uv.toml").write_text('python-preference = "only-system"\n', encoding="utf-8")
+            env = {**os.environ, "CLIP1_UV": resolve_uv(), "UV_PYTHON": "3.99"}
+            clip1_win = str(PS_CLIP1_SCRIPT)
+            workdir_win = str(workdir)
+            result = run_pwsh(
+                [
+                    "-Command",
+                    "$ErrorActionPreference = 'Stop'\n"
+                    f"Set-Location -LiteralPath '{workdir_win}'\n"
+                    f'"hello`nworld" | & \'{clip1_win}\' --no-copy',
+                ],
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "hello world")
 
     @unittest.skipUnless(IS_WINDOWS, "PowerShell 7 clip1 tests run on Windows")
     def test_powershell_clip1_and_c1_parse_and_flatten_identically(self) -> None:

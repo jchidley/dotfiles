@@ -28,9 +28,10 @@ SCRIPT_PATH = REPO_ROOT / "home" / "dot_local" / "lib" / "agy_statusline.py"
 RELATIVE_SETTINGS = Path(".gemini/antigravity-cli/settings.json")
 RELATIVE_SCRIPT = Path(".local/lib/agy_statusline.py")
 EXPECTED_COMMANDS = {
-    "linux": '"$HOME/.local/bin/uv" run --no-project --offline -- python "$HOME/.local/lib/agy_statusline.py"',
-    "windows": r"%USERPROFILE%\.local\bin\uv.exe run --no-project --offline -- python %USERPROFILE%\.local\lib\agy_statusline.py",
+    "linux": '"$HOME/.local/bin/uv" run --no-project --no-config --offline --python 3 -- python "$HOME/.local/lib/agy_statusline.py"',
+    "windows": r"%USERPROFILE%\.local\bin\uv.exe run --no-project --no-config --offline --python 3 -- python %USERPROFILE%\.local\lib\agy_statusline.py",
 }
+UV_RUN_PREFIX = ("run", "--no-project", "--no-config", "--offline", "--python", "3", "--", "python")
 EXPECTED_DEFAULTS = {
     "agentViewOnStart": True,
     "allowNonWorkspaceAccess": True,
@@ -461,7 +462,7 @@ class AgyStatusLineConfigAndCliTests(unittest.TestCase):
         for raw_input in ("", "{}", "{not-json"):
             with self.subTest(input=raw_input):
                 res = subprocess.run(
-                    [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                    [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
                     input=raw_input,
                     capture_output=True,
                     text=True,
@@ -471,6 +472,32 @@ class AgyStatusLineConfigAndCliTests(unittest.TestCase):
                 )
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertEqual(res.stdout.rstrip("\r\n"), "unknown | idle\nctx -- | 5h -- | 7d --")
+
+    def test_cli_ignores_cwd_python_version_uv_toml_and_uv_python_env(self) -> None:
+        uv_bin = resolve_uv()
+        argv = shlex.split(EXPECTED_COMMANDS["linux"])
+        argv = [
+            uv_bin if part == "$HOME/.local/bin/uv"
+            else str(SCRIPT_PATH) if part == "$HOME/.local/lib/agy_statusline.py"
+            else part
+            for part in argv
+        ]
+        with tempfile.TemporaryDirectory(prefix="agy-sl-pyver-") as tmpdir:
+            root = Path(tmpdir)
+            (root / ".python-version").write_text("3.99\n", encoding="utf-8")
+            (root / "uv.toml").write_text('python-preference = "only-system"\n', encoding="utf-8")
+            res = subprocess.run(
+                argv,
+                cwd=tmpdir,
+                input="{}",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={**os.environ, "NO_COLOR": "1", "UV_PYTHON": "3.99"},
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout.rstrip("\r\n"), "unknown | idle\nctx -- | 5h -- | 7d --")
 
     def test_cli_renders_two_lines_with_shortened_workspace_dir(self) -> None:
         uv_bin = resolve_uv()
@@ -483,7 +510,7 @@ class AgyStatusLineConfigAndCliTests(unittest.TestCase):
             }
         )
         res = subprocess.run(
-            [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+            [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
             input=payload,
             capture_output=True,
             text=True,
@@ -1203,7 +1230,7 @@ class HerdrSessionReportingTests(unittest.TestCase):
                 }
             )
             res = subprocess.run(
-                [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
                 input=payload,
                 capture_output=True,
                 text=True,
@@ -1227,7 +1254,7 @@ class HerdrSessionReportingTests(unittest.TestCase):
                 "FAKE_HERDR_EXIT": "1",
             }
             res = subprocess.run(
-                [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
                 input=payload,
                 capture_output=True,
                 text=True,
@@ -1270,7 +1297,7 @@ class HerdrSessionReportingTests(unittest.TestCase):
                     }
                 )
                 res = subprocess.run(
-                    [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                    [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
                     input=payload,
                     capture_output=True,
                     text=True,
@@ -1304,7 +1331,7 @@ class HerdrSessionReportingTests(unittest.TestCase):
                 }
             )
             res = subprocess.run(
-                [uv_bin, "run", "--no-project", "--offline", "--", "python", str(SCRIPT_PATH)],
+                [uv_bin, *UV_RUN_PREFIX, str(SCRIPT_PATH)],
                 input=payload,
                 capture_output=True,
                 text=True,

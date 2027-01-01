@@ -21,4 +21,4 @@ if [[ ! -x "$uv_bin" ]]; then
   exit 1
 fi
 
-{{ if eq . "pimin" }}PIMIN_INVOKED_AS="${0##*/}" {{ end }}exec "$uv_bin" run --no-project --offline -- python "$script" "$@"
+{{ if eq . "pimin" }}PIMIN_INVOKED_AS="${0##*/}" {{ end }}exec "$uv_bin" run --no-project --no-config --offline --python 3 -- python "$script" "$@"

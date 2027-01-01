@@ -23,7 +23,7 @@ if (-not (Test-Path -LiteralPath $uvExe -PathType Leaf)) {
 
 {{ if eq . "clip1" -}}
 if ($MyInvocation.ExpectingInput) {
-    $input | & $uvExe run --no-project --offline -- python $script @args
+    $input | & $uvExe run --no-project --no-config --offline --python 3 -- python $script @args
     exit $LASTEXITCODE
 }
 {{ else -}}
@@ -34,5 +34,5 @@ if (-not $env:{{ upper . }}_PWSH) {
     $env:{{ upper . }}_PWSH = (Get-Process -Id $PID).Path
 }
 {{ end -}}
-& $uvExe run --no-project --offline -- python $script @args
+& $uvExe run --no-project --no-config --offline --python 3 -- python $script @args
 exit $LASTEXITCODE
