@@ -17,16 +17,23 @@
 ## Preferences
 
 - Treat Windows and Linux/WSL as first-class. Prefer shared implementations.
+- Prefer the simplest design that meets current requirements. Consider
+  eliminating unnecessary responsibilities, state, dependencies and
+  abstractions before adding new mechanisms.
 - Prefer functional cores, imperative shells, explicit failures over silent
   fallbacks, and invariants enforced by construction.
 - Target mutation testing, property-based testing and formal verification
   at consequential invariants.
+- Treat existing code, tests and documentation as evidence of intent,
+  not infallible specifications. Preserve useful behaviour and domain
+  knowledge rather than historical implementation decisions.
 - Explain conflicts with current requirements before changing tests.
 - Keep project knowledge and recovery procedures in the repo. Use concise
   `AGENTS.md` files as the single vendor-neutral instruction source, `specs/`
   for invariants, tiered `tests/`, and `issues/` or `TODO.md` for open work.
 
-Preferred technologies, regardless of shell:
+Current technology defaults, regardless of shell. Prefer alternatives
+where they offer a material advantage for the problem at hand:
 
 - Python for scripting, automation, data work and lightweight utilities.
 - Bash for Linux/WSL integration; PowerShell 7 for Windows integration.
